@@ -1,15 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import cast from './cast.json' with { type: 'json' };
 import { contestantPoints, emptyResults, validateResults } from './scoring.ts';
 
 test('elimination order and cumulative bonuses', () => {
   const results = validateResults({ ...emptyResults(), checkedAt: new Date().toISOString(), bootOrder: ['alexis-levine','ana-sani'], jurors:['ana-sani'] });
   assert.equal(contestantPoints('alexis-levine',results),1);
   assert.equal(contestantPoints('ana-sani',results),7);
-  const final = validateResults({ ...results, finalists:['brady-booker','carter-krull','cristian-chavez'], winner:'cristian-chavez' },results);
+  const finalists = ['brady-booker','carter-krull','cristian-chavez'];
+  const others = cast.map(c => c.id).filter(id => !finalists.includes(id) && !results.bootOrder.includes(id));
+  const final = validateResults({ ...results, bootOrder: [...results.bootOrder, ...others], finalists, winner:'cristian-chavez' },results);
   assert.equal(contestantPoints('brady-booker',final),33);
   assert.equal(contestantPoints('carter-krull',final),34);
   assert.equal(contestantPoints('cristian-chavez',final),55);
+  assert.throws(() => validateResults({ ...final, bootOrder: final.bootOrder.slice(0, 16) }), /final vote/);
+  assert.throws(() => validateResults({ ...final, winner: finalists[0] }), /final vote/);
+  assert.throws(() => validateResults({ ...final, finalists: [finalists[1], finalists[0], finalists[2]] }, final), /already scored/);
   assert.throws(() => validateResults({ ...results, bootOrder:['ana-sani','alexis-levine'] },results));
 });
 

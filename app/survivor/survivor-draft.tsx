@@ -147,7 +147,8 @@ export default function SurvivorDraft() {
         newDepartures = next.bootOrder.length - prior.bootOrder.length;
         transaction.set(ref, next);
       });
-      setScoreNotice(newDepartures ? `${newDepartures} new departure${newDepartures === 1 ? '' : 's'} scored.` : 'Checked the source; no new departures found.');
+      if (result.winner) setScoreNotice('Final vote confirmed. All finalist and winner bonuses are included.');
+      else setScoreNotice(newDepartures ? `${newDepartures} new departure${newDepartures === 1 ? '' : 's'} scored.` : 'Checked the source; no new departures found.');
     } catch (e) { setScoreNotice(e instanceof Error ? e.message : 'Could not check results.'); }
     finally { setScoreBusy(false); }
   }
@@ -185,6 +186,7 @@ export default function SurvivorDraft() {
     {organizer && state.uids.length > 0 && <div className="sv-reset"><button type="button" className="sv-reset-button" disabled={busy || !connected} onClick={() => setConfirmReset(true)}>Reset draft</button><p>Clears every team and pick so everyone can start over.</p></div>}
     <section className="sv-scores" aria-labelledby="sv-scores-heading"><div className="sv-score-heading"><div><h2 id="sv-scores-heading">Scoreboard</h2><p>Departure order +5 jury · +10 final tribal · +20 winner</p></div>{organizer && <button type="button" className="sv-secondary" disabled={scoreBusy} onClick={updateScoring}>{scoreBusy ? 'Checking…' : 'Please update scoring'}</button>}</div>
       {scoreNotice && <p className="sv-score-message" role="status">{scoreNotice}</p>}
+      {scores.winner && <p className="sv-score-message">Final scores · Shared finishes use consecutive placement points in the order listed by the results source.</p>}
       <ol>{state.order.map((uid, slot) => { const picks = state.picks.filter((_, i) => teamForPick(i, teamCount) === slot); const total = picks.reduce((sum, id) => sum + contestantPoints(id, scores), 0); return <li key={uid}><span>{teamName(slot)}</span><strong>{total} pts</strong><small>{picks.length ? picks.map(id => `${cast.find(c => c.id === id)?.name ?? id} ${contestantPoints(id, scores)}`).join(' · ') : 'No picks yet'}</small></li>; })}</ol>
       <p className="sv-score-foot">{scores.checkedAt ? `Last checked ${new Date(scores.checkedAt).toLocaleString()}.` : 'No result check yet.'} <a href={scores.sourceUrl} target="_blank" rel="noreferrer">Season results source</a>. {refreshFailed ? 'Showing the last published scores.' : 'New scores are released Sundays at 9 a.m. Pacific unless the organizer updates them earlier.'}</p>
     </section>

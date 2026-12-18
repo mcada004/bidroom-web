@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import cast from '../lib/survivor/cast.json' with { type: 'json' };
 import { parseSurvivorResults } from './survivorResultsParser.ts';
-import { contestantPoints, emptyResults, validateResults } from '../lib/survivor/scoring.ts';
+import { advanceResults, contestantPoints, emptyResults, validateResults } from '../lib/survivor/scoring.ts';
 import { teamPotential } from '../lib/survivor/potential.ts';
 const sharedFinishSource = readFileSync(new URL('./fixtures/survivor-51-shared-finish.html', import.meta.url), 'utf8');
 const aliases: Record<string,string> = { 'an-thien-an-nguyen':'Thien An Nguyen', 'danny-kilby-kilby':'Danny Kilby', 'angelica-jelly-loblack':'Angelica "Jelly" Loblack' };
@@ -16,6 +16,43 @@ function orderedSource(departures: Array<[string,string]>) {
   const byId = new Map(cast.map(c => [c.id, c.name]));
   return `<table><caption>List of <i>Survivor 51</i> contestants</caption><tbody>${row('Aaliyah Puglia','1st voted out')}${departures.map(([id,finish]) => row(byId.get(id)!,finish)).join('')}${cast.filter(c => !ids.has(c.id)).map(c => row(aliases[c.id]??c.name)).join('')}</tbody></table>`;
 }
+
+// Synthetic cast order; the shared placement spans two rows, the day spans three.
+function finaleTable() {
+  const exits = cast.slice(0, 17).map((c, i) => row(c.name, i === 16 ? 'Eliminated<br>9th jury member' : 'Quit'));
+  const [a, b, c] = cast.slice(17);
+  return `<table><caption>List of Survivor 51 contestants</caption>
+    ${row('Aaliyah Puglia', '1st voted out')}${exits.join('')}
+    <tr><th scope="row">${a.name}</th><td rowspan="2">Co-runners-up</td><td rowspan="3">Day 26</td></tr>
+    <tr><th scope="row">${b.name}</th><td>Merged</td></tr>
+    <tr><th scope="row">${c.name}</th><td>Sole Survivor</td></tr></table>`;
+}
+
+test('a shared final vote settles all picks and the winner bonus once, including on a repeat refresh', () => {
+  const now = '2026-12-18T04:00:00Z';
+  const final = parseSurvivorResults(finaleTable(), now);
+  const expected = cast.slice(17).map(c => c.id);
+  assert.deepEqual(final.finalists, expected);
+  assert.equal(final.winner, expected[2]);
+  assert.deepEqual(cast.slice(16).map(c => contestantPoints(c.id, final)), [22, 33, 34, 55]);
+  const prior = { ...final, finalists: [], winner: null, checkedAt: '2026-12-17T00:00:00Z' };
+  assert.deepEqual(advanceResults(prior, final), final);
+  assert.deepEqual(advanceResults(final, prior), final);
+  assert.deepEqual(validateResults(final, final), final);
+  assert.deepEqual(teamPotential(expected, final).remainingIds, []);
+  const separate = finaleTable().replace('rowspan="2">Co-runners-up', '>Second runner-up').replace('>Merged<', '>Runner-up<');
+  assert.deepEqual(parseSurvivorResults(separate, now), final);
+});
+
+test('reject ambiguous finalist spans, incomplete results and conflicting winner labels', () => {
+  for (const html of [
+    finaleTable().replace('rowspan="2"', 'rowspan="3"'),
+    finaleTable().replace('rowspan="2"', ''),
+    finaleTable().replace('Sole Survivor', ''),
+    finaleTable().replace('>Merged<', '>Winner<'),
+    finaleTable().replace('rowspan="2">Co-runners-up', '>Runner-up').replace('>Merged<', '>Runner-up<'),
+  ]) assert.throws(() => parseSurvivorResults(html, '2026-12-18T04:00:00Z'));
+});
 test('parses numbered vote-outs and jurors, rejects gaps and unfamiliar source layout',()=>{
   const now=new Date().toISOString();
   const parsed=parseSurvivorResults(source({'alexis-levine':'2nd voted out','ana-sani':'3rd voted out / 1st jury member'}),now);
