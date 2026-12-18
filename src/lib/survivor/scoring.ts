@@ -25,7 +25,12 @@ export function validateResults(next: SeasonResults, previous: SeasonResults = e
   for (const list of [next.bootOrder, next.jurors, next.finalists]) {
     if (!Array.isArray(list) || new Set(list).size !== list.length || list.some(id => !ids.has(id))) throw new Error('Unrecognized or repeated castaway in results.');
   }
-  if (next.bootOrder.length > 17 || next.finalists.length > 3 || (next.winner && !next.finalists.includes(next.winner))) throw new Error('Invalid season finish.');
+  const departuresBeforeFinal = SCORING_RULES.castaways - SCORING_RULES.finalists;
+  if (next.bootOrder.length > departuresBeforeFinal) throw new Error('Invalid season finish.');
+  if (next.finalists.length || next.winner !== null) {
+    if (next.bootOrder.length !== departuresBeforeFinal || next.finalists.length !== SCORING_RULES.finalists ||
+        next.winner !== next.finalists.at(-1)) throw new Error('Incomplete or inconsistent final vote.');
+  }
   if (next.finalists.some(id => next.bootOrder.includes(id)) || next.jurors.some(id => !next.bootOrder.includes(id) && !next.finalists.includes(id))) throw new Error('Inconsistent jury or final result.');
   // The original vote-only scorer saved Ana, Patt and omitted Rob's quit.
   // Permit only that known correction; all other history remains append-only.
@@ -33,7 +38,7 @@ export function validateResults(next: SeasonResults, previous: SeasonResults = e
     previous.bootOrder[0] === 'ana-sani' && previous.bootOrder[1] === 'patt-cannaday' &&
     next.bootOrder[0] === 'ana-sani' && next.bootOrder[1] === 'rob-antonson' && next.bootOrder[2] === 'patt-cannaday';
   if (!correctsLegacyRobOmission && (next.bootOrder.length < previous.bootOrder.length || previous.bootOrder.some((id, i) => next.bootOrder[i] !== id))) throw new Error('Source changed an already scored elimination.');
-  if (previous.jurors.some(id => !next.jurors.includes(id)) || previous.finalists.some(id => !next.finalists.includes(id)) || (previous.winner && previous.winner !== next.winner)) throw new Error('Source changed an already scored bonus.');
+  if (previous.jurors.some(id => !next.jurors.includes(id)) || previous.finalists.some((id, i) => next.finalists[i] !== id) || (previous.winner && previous.winner !== next.winner)) throw new Error('Source changed an already scored bonus.');
   return next;
 }
 
@@ -42,9 +47,6 @@ export function validateResults(next: SeasonResults, previous: SeasonResults = e
 export function advanceResults(previous: SeasonResults, candidate: SeasonResults): SeasonResults {
   try {
     const next = validateResults(candidate, previous);
-    if (next.finalists.length && (next.bootOrder.length !== 17 || next.finalists.length !== 3 ||
-        next.winner !== next.finalists[2])) return previous;
-    if (previous.finalists.some((id, i) => next.finalists[i] !== id)) return previous;
     if (Date.parse(next.checkedAt) < Date.parse(previous.checkedAt) &&
         next.bootOrder.length === previous.bootOrder.length && next.jurors.length === previous.jurors.length &&
         next.finalists.length === previous.finalists.length && next.winner === previous.winner) return previous;

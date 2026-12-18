@@ -15,7 +15,8 @@ function castId(name: string): string | null {
   return aliases[key] ?? cast.find(c => normalize(c.name) === key)?.id ?? null;
 }
 
-const finishPattern = /voted out|eliminated|jury member|juror|sole survivor|runner.up|finalist|winner|quit|medically evacuated|withdrew|withdrawn|removed from the game/i;
+const finishPattern = /voted out|eliminated|jury member|juror|sole survivor|runners?[\s‐‑–-]+up|finalist|winner|quit|medically evacuated|withdrew|withdrawn|removed from the game/i;
+const sharedRunnerUp = /^(?:co[\s‐‑–-]+)?(?:runners[\s‐‑–-]+up|runner[\s‐‑–-]+ups)$/i;
 type ResultCell = { text: string; rowSpan: number; offset: number };
 
 // A shared placement/day/tribe cell occurs only in its first HTML row. Carry
@@ -47,6 +48,10 @@ export function parseSurvivorResults(html: string, checkedAt: string): SeasonRes
   const departures: string[] = [];
   const jurors: string[] = [];
   const finalists = new Map<number, string>();
+  function placeFinalist(placement: number, id: string) {
+    if (finalists.has(placement)) throw new Error('Season source repeated a final placement.');
+    finalists.set(placement, id);
+  }
   let winner: string | null = null;
   const recognized = new Set<string>();
   let nextVoteOut = 2; // Aaliyah, the first vote-out, was not in the draft.
@@ -92,11 +97,20 @@ export function parseSurvivorResults(html: string, checkedAt: string): SeasonRes
     } else if (/\b(?:quit|medically evacuated|withdrew|withdrawn|removed from the game)\b/i.test(finish)) {
       departures.push(id);
       if (earnedJury) jurors.push(id);
-    } else if (/sole survivor|winner/i.test(finish)) { finalists.set(20, id); winner = id; }
-    else if (/(?:2nd|second)\s+runner.up/i.test(finish)) { finalists.set(18, id); }
-    else if (/runner.up/i.test(finish)) { finalists.set(19, id); }
-    else if (/finalist/i.test(finish)) { finalists.set(18, id); }
-    else throw new Error(`Unrecognized finish for ${name}.`);
+    } else {
+      if (finishCells.length !== 1) throw new Error('Conflicting final placements.');
+      const cell = finishCells[0];
+      if (sharedRunnerUp.test(finish)) {
+        // As with a double elimination, each row uses the next fantasy slot.
+        // The shared jury result itself does not break the tie.
+        if (cell.rowSpan !== 2) throw new Error('Incomplete shared runner-up result.');
+        placeFinalist(18 + cell.offset, id);
+      } else if (cell.rowSpan !== 1) throw new Error('Unexpected shared final placement.');
+      else if (/^(?:sole survivor|winner)$/i.test(finish)) { placeFinalist(20, id); winner = id; }
+      else if (/^(?:(?:2nd|second)\s+runner[\s‐‑–-]+up|finalist)$/i.test(finish)) placeFinalist(18, id);
+      else if (/^(?:(?:1st|first)\s+)?runner[\s‐‑–-]+up$/i.test(finish)) placeFinalist(19, id);
+      else throw new Error(`Unrecognized finish for ${name}.`);
+    }
   }
   if (recognized.size !== 21) throw new Error('Season source did not list all 21 castaways.');
   if (departures.length > 17 || new Set(departures).size !== departures.length) throw new Error('Unexpected departure sequence.');
