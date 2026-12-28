@@ -1,7 +1,7 @@
 // Narrow worker scope to /chase. Never cache votes, other Bidroom routes, or video.
 export function GET() {
   return new Response(`
-const NAME='bidroom-chase-ny-27-v1';
+const NAME='bidroom-chase-ny-27-v2';
 const files=['/chase',...['show.js','show.css','stories.js','phone.js','phone.css','qr.js','film.js','film.css','barlow.ttf','alps.webp','finish.webp','pogi.webp'].map(f=>'/chase/'+f)];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(NAME);

@@ -26,12 +26,20 @@ const overlay=(html,cls='')=>{
 };
 const panelQR=()=>`<div class="qr">${qr(rejoin())}</div><h2 class="code">${state.code}</h2><p>Scan to join or enter the code at<br><strong>${location.host}/chase</strong></p><p id="joined">${state.n} joined</p>`;
 const help=()=>overlay(`<span class="eyebrow">Host guide · 10–12 min</span><h2>Race night</h2>
-<p><b>Host a room</b> on the TV. Guests scan the QR code and vote on their phones. Two teams form automatically. Each phone counts once per vote.</p>
+<p><b>Host a room</b> on the TV for up to 24 phones. Guests scan the QR code and vote on their phones. Two teams form automatically. Each phone counts once per vote.</p>
 <p><b>One screen</b> works without phones. Count hands for the two finish predictions. For team rounds, captains write their choices, show them together, then you enter the moves.</p>
 <p><b>Clips</b> open at the right race moment. Close each player to return. If a video won’t load, use the story in the player. Load the show in advance for the offline version. Video always needs internet.</p>
 <p><b>Shortcuts</b> &nbsp; Space or Right for next, Left for back, N for notes, M for stages, F for fullscreen. Esc closes a panel. Your notes appear on this screen.</p>
 <p class="hint">${offlineReady?'The slides and local game are saved on this device.':'Keep this tab open for one-screen play.'}</p>
 <details><summary>Race footage and sources</summary>${sources.map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}<p>Illustrations are stylized. Footage plays through the official YouTube players.</p></details>`);
+const tabPref=()=>{try{return localStorage.getItem('chase.video')==='tabs'}catch{return false}};
+const videoCheck=()=>overlay(`<span class="eyebrow">Before you start</span><h2>Video check</h2>
+<p>On the presenting laptop, <a class="ytlogin" href="https://www.youtube.com/" target="_blank" rel="noopener">open YouTube</a> and check that your Premium account is signed in. Use that same browser for Bidroom.</p>
+<p>Test both race players below. These short previews won’t give away the winners.</p>
+<div class="actions">${btn(icon('play')+' Zürich','previewCH','black')}${btn(icon('play')+' San Remo','previewIT','black')}</div>
+<label class="tabchoice"><input type="checkbox" id="tabs" ${tabPref()?'checked':''}>Open show clips on YouTube instead</label>
+<p class="hint">If you see ads in the embedded player, try the YouTube option. You’ll need to pause at the time shown and switch back to this tab. Bidroom never needs your password.</p>
+<p class="hint">${offlineReady?'Slides and one-screen game saved on this device.':'Keep this page open if the connection drops.'} Videos need internet.</p>`,'vidcheck');
 function home(){
  atHome=true;stopClock();const old=storage(), resume=old?.stamp>Date.now()-8*3600000;
  app.innerHTML=`<div class="splash">
@@ -41,7 +49,7 @@ function home(){
  <h1>The <br>Chase</h1>
  <p>A cycling game about trust, betrayal<br class="wide"> and one very fast Slovenian.</p>
  <div class="launch">${resume?btn('Resume '+(old.live?'room '+old.state.code:'show'),'resume','black'):btn(icon('group')+' Host a room','host','black')}${resume?btn('Start fresh','fresh','line'):btn(icon('tv')+' One screen','local','line')}</div>
- <div class="meta"><span>${icon('clock')} 10–12 min</span><span>${icon('group')} 2 teams</span>${btn('How to play','help','guide')}</div>
+ <div class="meta"><span>${icon('clock')} 10–12 min</span><span>${icon('group')} 2 teams</span>${btn('How to play','help','guide')}${btn('Video check','test','guide')}</div>
  </section><div class="stamp">MILANO <i></i> SANREMO</div></div><div role="status" id="toast"></div>`;
 }
 function showQR(){
@@ -68,7 +76,7 @@ function split(label,title,content,pic='finish',look=''){
 }
 function poll(i){
  const p=state.polls[i],again=i===12;
- return `<div class="ballot ${again?'again':''}"><div class="question"><div class="flag">${again?'FINAL PICK':'FIRST INSTINCT'} &nbsp; / &nbsp; 500 M TO GO</div>
+ return `<div class="ballot ${again?'again':''}"><div class="question"><div class="flag">${again?'FINAL PICK':'FIRST INSTINCT'} &nbsp; / &nbsp; FINAL KILOMETER</div>
  <h1>${again?'Switch sides?':'Who wins?'}</h1>
  ${film(again?7:0,again?'The final climb':'Watch the bend')}
  <p>${live?'Vote on your phone.': 'Show of hands. Count each side.'} ${again?'Last chance to change your pick.':'White leads. Blue follows.'}</p>
@@ -110,7 +118,7 @@ function body(i){
  case 7:case 8:case 9:return round(i);
  case 10:return split('THE REAL RACE  /  ZÜRICH','Did they<br>catch him?',`<p>Four kilometers later, the gap was still about 40 seconds.</p>${film(4)}`,'alps','ch');
  case 11:return split('MILAN–SAN REMO  /  MARCH 2026','32 km to go','<p>The world champion hits the deck. What would you do?</p><p class="small">Quit, catch up and rest, or attack?</p><div class="films">'+film(5)+film(6)+'</div>','pogi','crash');
- case 13:return `<div class="sprint"><div class="flag">MILAN–SAN REMO  /  PICKS LOCKED</div><h1>Half a kilometer.<br>Two riders.</h1>${film(8,'Play the finish')}</div>`;
+ case 13:return `<div class="sprint"><div class="flag">MILAN–SAN REMO  /  PICKS LOCKED</div><h1>One last sprint.<br>Two riders.</h1>${film(8,'Play the finish')}</div>`;
  case 14:{let s=state.scores,p=state.polls;return split('MILAN–SAN REMO  /  WHITE WINS','Pogačar!','<p>'+(state.paired?`${state.switched} of ${state.paired} voters switched sides.`:'Who changed their mind?')+'</p><div class="stats"><div>First pick <b>'+p[0].white+' white · '+p[0].blue+' blue</b></div><div>Final pick <b>'+p[12].white+' white · '+p[12].blue+' blue</b></div></div>'+scoreStrip()+`<div class="outro">${s.A===s.B?'Teams tied.':(s.A>s.B?'Gold':'Blue')+' wins the game.'} Happy New Year!</div>`,'pogi','final')}
  }
 }
@@ -151,7 +159,7 @@ async function start(mode){
  manual={};atHome=false;down=false;save();render();if(mode==='host')showQR();if(mode==='resume')setTimeout(sync,100);
 }
 function menu(){
- overlay(`<span class="eyebrow">The Chase</span><h2>Stages</h2><div class="index">${titles.map((s,i)=>btn(`<em>${i+1}</em> ${s}`,'go'+i,state.step===i?'here':'')).join('')}</div><div class="actions">${btn('Host guide','help','line')}${live?btn('Use TV only','switch','line'):''}${btn('End show','end','black')}</div>`);
+ overlay(`<span class="eyebrow">The Chase</span><h2>Stages</h2><div class="index">${titles.map((s,i)=>btn(`<em>${i+1}</em> ${s}`,'go'+i,state.step===i?'here':'')).join('')}</div><div class="actions">${btn('Host guide','help','line')}${btn('Video check','test','line')}${live?btn('Use TV only','switch','line'):''}${btn('End show','end','black')}</div>`);
 }
 function nextStep(){
  if(needResult())return reveal();
@@ -199,6 +207,11 @@ async function handle(a){
  }
  if(a==='home'){save();home();return}
  if(a==='help')return help();
+ if(a==='test')return videoCheck();
+ if(a==='previewCH'||a==='previewIT'){
+   let preview=a==='previewCH'?clips[1]:clips[0];
+   return playClip({...preview,title:a==='previewCH'?'Zürich test':'San Remo test',end:preview.start+(a==='previewCH'?7:4)},videoCheck)
+ }
  if(a==='notes')return overlay(`<span class="eyebrow">Speaker notes &nbsp; / &nbsp; ${state.step+1} of 15</span><h2>${titles[state.step]}</h2><p>${notes[state.step]}</p>${btn('Back to show','close','black')}`);
  if(a==='switch')return overlay(`<h2>Switch to one screen?</h2><p>Keep the current score and finish by hand. Phones will no longer vote in this show.</p><div class="actions">${btn('Cancel','close','line')}${btn('Use one screen','tvonly','black')}</div>`);
  if(a==='tvonly')return restoreTV();
@@ -210,7 +223,12 @@ async function handle(a){
  if(a==='prev')return go(state.step-1);
  if(a==='next')return nextStep();
  if(a.startsWith('go'))return go(Number(a.slice(2)));
- if(a.startsWith('clip')){let c=clips[Number(a.slice(4))];return playClip(c,()=>act(a)?.focus({preventScroll:true}))}
+ if(a.startsWith('clip')){let c=clips[Number(a.slice(4))];
+ if(tabPref()){
+ const href='https://www.youtube.com/watch?v='+c.id+'&t='+c.start+'s';
+ return overlay(`<span class="eyebrow">YouTube playback</span><h2>Pause at ${minutes(c.end)}</h2><p>${c.title} · ${minutes(c.start)} to ${minutes(c.end)}. Pause manually, then return to this tab.</p><a class="watch" target="_blank" href="${href}" rel="noopener">Play on YouTube</a><details><summary>Tell the story</summary><p>${c.caption}</p></details>${btn('Return to show','close','black')}`);
+ }
+ return playClip(c,()=>act(a)?.focus({preventScroll:true}))}
  if(a.startsWith('move')){manual[a[4]]=a.slice(5);$('moves'+a[4]).innerHTML=movepad(a[4]);return}
  if(a.startsWith('plus')||a.startsWith('minus')){
  const c=a.endsWith('white')?'white':'blue',p=state.polls[state.step];p[c]=Math.max(0,p[c]+(a.startsWith('plus')?1:-1));patch();save();return;
@@ -232,6 +250,7 @@ async function run(a){
 }
 function boot(){
  document.body.className='host';
+ document.addEventListener('change',e=>{if(e.target.id==='tabs'){try{localStorage.setItem('chase.video',e.target.checked?'tabs':'embed')}catch{}}});
  home();document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b)run(b.dataset.act)});
  document.addEventListener('keydown',e=>{
  if(atHome||e.altKey||e.ctrlKey||e.metaKey||e.repeat||document.querySelector('dialog[open]'))return;
@@ -245,4 +264,5 @@ function boot(){
 
 if(location.hash.startsWith('#join')){const {startPhone}=await import('./phone.js');startPhone()}
 else {window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join'))location.reload()});boot()}
+
 

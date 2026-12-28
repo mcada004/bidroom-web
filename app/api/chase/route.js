@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { getFirestoreProjectId, getFirestoreServiceAccessToken } from "@/src/server/firestoreServiceAccount";
+import { getCache } from '@vercel/functions';
+export const preferredRegion = 'iad1';
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ class RoomError extends Error {
 // Results are computed on the server once. Tied majorities and shared chases use a coin flip.
 function score(room, manual) {
   const { step, players } = room;
+  // Predrawn coins also make near-simultaneous reveal requests consistent.
+  const flip = index=>parseInt(room.flips[(step-7)*3+index],16)%2;
   function decide(team) {
     const ballots = Object.values(players).filter(p => p.team === team && p[step]);
     if (!ballots.length) {
@@ -24,11 +27,11 @@ function score(room, manual) {
       return manual[team];
     }
     const margin = ballots.reduce((n, p) => n + (p[step] === 'chase' ? 1 : -1), 0);
-    return margin === 0 ? moves[randomInt(2)] : margin > 0 ? 'chase' : 'sit';
+    return margin === 0 ? moves[flip(team==='A'?0:1)] : margin > 0 ? 'chase' : 'sit';
   }
   const A = decide('A'), B = decide('B');
   if (A === 'sit' && B === 'sit') return {A, B, a: 0, b: 0};
-  const aWins = A === B ? randomInt(2) === 1 : A === 'sit';
+  const aWins = A === B ? flip(2) === 1 : A === 'sit';
   const scale = step === 9 ? 2 : 1;
   return {A, B, a: (aWins ? 3 : 1) * scale, b: (aWins ? 1 : 3) * scale};
 }
@@ -69,19 +72,13 @@ function validate(q) {
   if (['set', 'vote'].includes(q.action) && !validStep(q.step)) fail(400, 'Invalid slide.');
 }
 
-// All per-room state is private. Only hashed, room-scoped player keys go into Firestore.
+// All per-room state is private. Only hashed, room-scoped player keys go into temporary storage.
 function change(room, q) {
   let voter;
   const {action, step, choice} = q;
   if (action === 'join' || action === 'vote' || (action === 'sync' && !q.host)) {
     const key = digest(room.code + q.player);
     voter = room.players[key];
-    if (!voter && action === 'join') {
-      const n = Object.keys(room.players).length;
-      if (n >= 64) fail(409, 'This room is full.');
-      voter = room.players[key] = {team: n % 2 ? 'B' : 'A'};
-      room.revision++;
-    }
     if (!voter) fail(403, 'Join the room first.');
     if (action === 'vote') {
       if (step !== room.step || room.results[step]) fail(409, 'Voting closed.');
@@ -109,51 +106,99 @@ function change(room, q) {
   return snapshot(room, voter);
 }
 
-async function dispatch(q) {
-  const token = await getFirestoreServiceAccessToken();
-  const base = 'https://firestore.googleapis.com/v1/projects/' + getFirestoreProjectId() + '/databases/(default)/documents/chaseRooms/';
-  const call = (url, method = 'GET', body) => fetch(base + url, {
-    method, cache: 'no-store', signal: AbortSignal.timeout(6500),
-    headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body
-  });
-  const creating = q.action === 'create';
-  const host = creating ? randomBytes(32).toString('hex') : undefined;
-  // Competing writers reread the latest room, rechecking phase and authorization on each attempt.
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const code = creating ? newCode() : q.code;
-    let room, out, target;
-    if (creating) {
-      room = {code, owner: digest(host), expires: Date.now() + 8 * 3600000, revision: 1, step: 0, players: {}, results: {}};
-      out = {...snapshot(room), host};
-      target = code + '?currentDocument.exists=false';
-    } else {
-      const res = await call(code);
-      if (res.status === 404) fail(404, 'Room not found or already closed.');
-      if (!res.ok) throw new Error();
-      const doc = await res.json();
-      room = JSON.parse(doc.fields.state.stringValue);
-      target = code + '?currentDocument.updateTime=' + encodeURIComponent(doc.updateTime);
-      if (room.expires <= Date.now()) {
-        await call(target, 'DELETE');
-        fail(410, 'This room expired.');
-      }
-      const revision = room.revision;
-      out = change(room, q);
-      if (q.action !== 'end' && revision === room.revision) return out;
-    }
-    const writing = q.action !== 'end';
-    const saved = await call(target, writing ? 'PATCH' : 'DELETE', writing ? JSON.stringify({fields: {
-      expiresAt: {timestampValue: new Date(room.expires).toISOString()},
-      state: {stringValue: JSON.stringify(room)}
-    }}) : undefined);
-    if (saved.ok) return out;
-    if (![400, 409, 412].includes(saved.status)) throw new Error();
-    if (saved.status === 400 && (await saved.json()).error?.status !== 'FAILED_PRECONDITION') throw new Error();
-    await new Promise(resolve => setTimeout(resolve, randomInt(20, 70 + attempt * 40)));
-  }
-  fail(503, 'Room is busy. Try again.');
-}
 
+const lifetime = 8 * 3600;
+const seats = 24;
+// Rooms are ephemeral. A host writes the stage & sealed results. Each guest writes
+// only their own ballot. A simultaneous vote never rewrites another guest's ballot.
+async function dispatch(q) {
+  const cache=getCache({namespace:'bidroom-chase-v2',keyHashFunction:digest});
+  const now=Date.now();
+  const read=async key=>{
+    const value=await cache.get(key);
+    return typeof value==='string' ? JSON.parse(value) : value;
+  };
+  const write=(key,doc,ttl=lifetime)=>cache.set(key,JSON.stringify(doc),{ttl});
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  if(q.action==='create'){
+    const code=newCode(), host=randomBytes(32).toString('hex');
+    if(await read(code)) fail(409,'Room code busy. Try again.');
+    const room={code,owner:digest(host),expires:now+lifetime*1000,step:0,revision:1,results:{},flips:randomBytes(9).toString('hex')};
+    await write(code,room);
+    if((await read(code))?.owner!==room.owner)fail(503,'Room did not open. Try again.');
+    return {...snapshot({...room,players:{}}),host};
+  }
+  const {code}=q;
+  const meta=await read(code);
+  if(!meta||meta.code!==code||meta.closed)fail(404,'Room not found or already closed.');
+  if(meta.expires<=now)fail(410,'This room expired.');
+  const ttl=Math.max(1,Math.ceil((meta.expires-now)/1000));
+  const base=meta.owner+'/ballot/';
+  const seat=(i)=>base+i;
+  const allSeats=()=>Promise.all(Array.from({length:seats},(_,i)=>read(seat(i))));
+  const order=rows=>rows.filter(Boolean).sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key));
+  const allPlayers=rows=>Object.fromEntries(order(rows).map((p,i)=>[p.key,{...p,team:i%2?'B':'A'}]));
+  if(q.action==='join'||q.action==='vote'||(q.action==='sync'&&!q.host)){
+    const key=digest(code+q.player), pointer=meta.owner+'/seat/'+key;
+    let loc=await read(pointer), record=loc?await read(seat(loc.i)):null;
+    if(record?.key!==key){
+      if(q.action!=='join')fail(403,'Join the room first.');
+      for(let n=0;n<6;n++){
+        const rows=await allSeats();
+        const existing=rows.findIndex(p=>p?.key===key);
+        let i=existing;
+        if(i<0){
+          const available=rows.flatMap((p,j)=>p?[]:[j]);
+          if(!available.length)fail(409,'Room full. Share a phone with another player.');
+          i=available[randomInt(available.length)];
+          // Spread concurrent scans across open seats. Re-read before claiming
+          // and confirm the claim before accepting a single ballot.
+          await delay(randomInt(10,120));
+          if(await read(seat(i)))continue;
+          await write(seat(i),{key,at:Date.now()+randomInt(1000)/1000},ttl);
+          await delay(150);
+        }
+        record=await read(seat(i));
+        if(record?.key!==key)continue;
+        loc={i};await write(pointer,loc,ttl);break;
+      }
+      if(!loc||record?.key!==key)fail(503,'Please retry joining.');
+    }
+    // Alternate by arrival. During the first few seconds recheck ordering
+    // for simultaneous scans, then the player's own record is sufficient.
+    if(!record.team||now-record.at<7000||q.action==='vote') {
+      const roster=allPlayers(await allSeats());
+      const assigned=roster[key]?.team;
+      if(!assigned)fail(403,'Join the room again.');
+      if(assigned!==record.team){record.team=assigned;await write(seat(loc.i),record,ttl);}
+    }
+    const room={...meta,players:{[key]:record}};
+    const revision=room.revision;
+    const out=change(room,q);
+    if(q.action==='vote'&&room.revision!==revision){
+      const cur=await read(code);
+      if(cur?.owner!==meta.owner||cur.step!==q.step||cur.results[q.step])fail(409,'Voting closed.');
+      await write(seat(loc.i),record,ttl);
+    }
+    if(meta.summary&&meta.step>=13)Object.assign(out,meta.summary);
+    return out;
+  }
+  if(meta.owner!==digest(q.host))fail(403,'Host access required.');
+  if(q.action==='end'){
+    await write(code,{closed:true},60);
+    const seatsNow=await allSeats();
+    await Promise.allSettled(seatsNow.flatMap((p,i)=>p?[cache.delete(seat(i)),cache.delete(meta.owner+'/seat/'+p.key)]:[]));
+    return {closed:true};
+  }
+  const room={...meta,players:allPlayers(await allSeats())};
+  const out=change(room,q);
+  if(room.revision!==meta.revision) {
+    const {players,...stage}=room;
+    if(room.step>=13)stage.summary={polls:out.polls,paired:out.paired,switched:out.switched};
+    await write(code,stage,ttl);
+  }
+  return out;
+}
 const reply = (data, status = 200) => Response.json(data, {status, headers: {'Cache-Control': 'no-store'}});
 export async function POST(request) {
   try {
@@ -170,3 +215,4 @@ export async function POST(request) {
     return reply({error: 'Live voting is unavailable. Try again or play on the TV.'}, 503);
   }
 }
+

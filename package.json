@@ -11,6 +11,7 @@
     "test:rules": "firebase emulators:exec --project demo-fantasy-room --config firebase.rules-test.json --only firestore \"node scripts/test-fantasy-room-rules.mjs\""
   },
   "dependencies": {
+    "@vercel/functions": "2.2.13",
     "firebase": "^12.8.0",
     "maplibre-gl": "^5.24.0",
     "next": "16.1.6",

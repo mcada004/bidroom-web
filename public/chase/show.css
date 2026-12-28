@@ -202,3 +202,16 @@ body{margin:0;background:var(--ink);color:var(--ink);font:1rem/1.35 var(--sans)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+.sheet a.ytlogin{display:inline;padding:0}
+.sheet a.watch{background:var(--blue);color:white;padding:1em 1.4em;text-decoration:none;border-radius:6px}
+.tabchoice{display:flex;font-weight:bold;align-items:center;gap:.7em;cursor:pointer}
+.tabchoice input{width:22px;height:22px;accent-color:var(--blue)}
+.sheet p.hint{font-size:16px}
+.meta{flex-wrap:wrap}
+@media(min-aspect-ratio:11/10){
+ .splash .heroimage{background-position:32% center}
+ .lesson,.brief,.roles,.round{padding-block:min(4vh,3vw)}
+ .question{padding-block:3vh}
+ .intro .alps{background-position:60% center}
+}
+@media(max-width:540px){.meta{row-gap:14px;column-gap:16px}.meta span,.host #app .meta .guide{font-size:14px}}
