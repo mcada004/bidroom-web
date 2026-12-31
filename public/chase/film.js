@@ -50,6 +50,7 @@ export function playClip({id, start, end, title, caption}, onClose) {
       <span class="film-status" role="status"></span>
       <button type="button" class="film-play">Replay</button>
       <button type="button" class="film-story">Tell the story</button>
+      <button type="button" class="dq-reel" data-act="donner" title="The Donner Party (D)">Side quest</button>
       <a target="_blank" rel="noopener"></a>
     </div>`;
   const get = sel => dialog.querySelector(sel);
@@ -62,6 +63,19 @@ export function playClip({id, start, end, title, caption}, onClose) {
   link.textContent = 'YouTube · stop at ' + time(end);
   document.body.append(dialog);
   let player, timer, guard, run = 0, finished = false;
+  // A slide can open before the embedded player has finished loading.
+  let inQuest = false, resumeClip = false;
+  dialog.pauseForQuest = () => {
+    inQuest = true;
+    const playing = player?.getPlayerState?.();
+    resumeClip = !finished && (playing === 1 || playing === 3);
+    if (resumeClip) player?.pauseVideo?.();
+    return () => {
+      inQuest = false;
+      if (dialog.open && resumeClip && !finished) player?.playVideo?.();
+      resumeClip = false;
+    };
+  };
   function dispose() {
     run++;
     clearTimeout(timer);
@@ -136,6 +150,10 @@ export function playClip({id, start, end, title, caption}, onClose) {
             }
             if (data !== yt.PlayerState.PLAYING) return;
             if (finished) return player.pauseVideo();
+            if (inQuest) {
+              resumeClip = true;
+              return player.pauseVideo();
+            }
             clearTimeout(timer);
             status.textContent = 'Playing';
             // Pause just before the API end point to keep the last frame on screen.
