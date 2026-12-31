@@ -123,11 +123,11 @@ export const images={
 };
 
 // This dialog leaves the current race, ballot, media and scoreboard mounted.
-export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
+export function openDonner({icon, onExit, readAll=false, initial, onSlide, passive=false, scripted=false}) {
  const dialog = document.createElement('dialog');
  dialog.className='donner';
  dialog.setAttribute('aria-label','The Donner Party');
- let current=initial?.slide ?? 0, mode=readAll?'all':'story', vote=initial?.route || '';
+ let current=initial?.slide ?? 0, mode=readAll?'all':scripted?'notes':'story', vote=initial?.route || '';
  let shown=-1, picked='';
  const last=story.length-1;
  const button=(action,label,cl='',title='')=>`<button type="button" data-dq="${action}" class="${cl}" ${title?'title="'+title+'"':''}>${label}</button>`;
@@ -136,7 +136,7 @@ export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
   const image=art[s.art];
   return `<article><div class="dq-label">${i+1} of ${story.length} / ${s.when}</div><h2>${s.title}</h2><p>${s.say}</p>
   ${s.design.includes('letter')?'<p>'+s.body.split('</blockquote>')[0].replace('<blockquote>','')+'</p>':''}
-  ${s.cue?'<p class="dq-cue">'+s.cue+'</p>':''}
+  ${scripted&&s.design==='vote'?'<div class="dq-route-pick">'+button('A','A · Old trail')+button('B','B · Cutoff')+'</div>':s.cue?'<p class="dq-cue">'+s.cue+'</p>':''}
   <details><summary>Sources${image?' and image credit':''}</summary>${s.detail?'<p>'+s.detail+'</p>':''}
   ${s.refs.map(key=>link(sources[key])).join('')}${image?link(image.slice(1)):''}</details>
   ${mode==='all'?button('show'+i,'Show this slide'):button('all','All speaker notes')}</article>`;
@@ -158,6 +158,12 @@ export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
  }
  function paint() {
   const s=story[current], inStory=mode==='story';
+  if(passive){
+   dialog.innerHTML=`<header class="dq-bar dq-head"><b>The Chase</b><span>${current+1} / ${story.length}</span></header>
+   ${scene(s)}<footer class="dq-bar dq-foot"><div class="dq-num"><i><u style="width:${100*(current+1)/story.length}%"></u></i></div></footer>`;
+   dialog.querySelectorAll?.('.dq-votes button').forEach(b=>b.disabled=true);
+   return;
+  }
   const status=onSlide?document.getElementById('dq-live')?.textContent:'';
   const label=current===last?'The Chase':s.design==='vote'?'Reveal route':current===last-1?'Reveal':'Next';
   dialog.innerHTML=`<header class="dq-bar dq-head"><div><b>${inStory?'The Chase / Side quest':'Speaker notes'}</b>${onSlide?'<small id="dq-live" role="status"></small>':''}</div>
@@ -169,7 +175,7 @@ export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
    ${document.fullscreenEnabled?button('full',icon('full'),'dq-smallhide','Toggle fullscreen (F)'):''}
    ${current>0&&mode!=='all'?button('prev','Back'):''}
    ${mode==='all'?button('notes','Return','dq-step'):button('next',label,'dq-step')}</footer>`;
-  if(status)document.getElementById('dq-live').textContent=status;
+  if(status&&document.getElementById('dq-live'))document.getElementById('dq-live').textContent=status;
   const stage=dialog.querySelector('section');
   stage.tabIndex=-1;stage.style.outline='none';stage.focus({preventScroll:true});
   if(mode==='all'&&current>0) stage.scrollTop=stage.querySelectorAll('article')[current].offsetTop-stage.querySelector('article').offsetTop;
@@ -187,7 +193,7 @@ export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
   }
   if(a==='notes')mode=mode==='story'?'notes':'story';
   else if(a==='all')mode='all';
-  else if(a.startsWith('show')){current=Number(a.slice(4));mode='story'}
+  else if(a.startsWith('show')){current=Number(a.slice(4));mode=scripted?'notes':'story'}
   else if(a==='next'||a==='prev'||a==='A'||a==='B'){
    if(mode==='all')return;
    if((a==='A'||a==='B')&&story[current].design==='vote')vote=a;
@@ -196,6 +202,16 @@ export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
    else current++;
   }else return;
   paint();
+ }
+ if(passive){
+  dialog.track=frame=>{
+   if(current===frame.slide&&vote===(frame.route||''))return;
+   current=frame.slide;vote=frame.route||'';paint();
+  };
+  dialog.addEventListener('cancel',e=>e.preventDefault());
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();paint();
+  return dialog;
  }
  dialog.addEventListener('click',e=>{
   const b=e.target.closest('[data-dq]');

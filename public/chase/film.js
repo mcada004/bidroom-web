@@ -31,7 +31,7 @@ function youtube() {
 }
 const time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
-export function playClip({id, start, end, title, caption}, onClose) {
+export function playClip({id, start, end, title, caption}, onClose, firstMode = 'play') {
   if (document.querySelector('dialog.film[open]')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'film';
@@ -62,6 +62,7 @@ export function playClip({id, start, end, title, caption}, onClose) {
   link.textContent = 'YouTube · stop at ' + time(end);
   document.body.append(dialog);
   let player, timer, guard, run = 0, finished = false;
+  let ready = false, remotePaused = firstMode === 'pause';
   // A slide can open before the embedded player has finished loading.
   let inQuest = false, resumeClip = false;
   dialog.pauseForQuest = () => {
@@ -77,6 +78,7 @@ export function playClip({id, start, end, title, caption}, onClose) {
   };
   function dispose() {
     run++;
+    ready = false;
     clearTimeout(timer);
     clearInterval(guard);
     player?.destroy?.();
@@ -107,8 +109,14 @@ export function playClip({id, start, end, title, caption}, onClose) {
     status.textContent = 'Starting clip…';
     clearInterval(guard);
     clearTimeout(timer);
+    const segment = {videoId: id, startSeconds: start, endSeconds: end};
+    if (remotePaused) {
+      status.textContent = 'Paused';
+      player.cueVideoById(segment);
+      return;
+    }
     timer = setTimeout(() => { status.textContent = 'Press play in the video or use Tell the story.'; }, 8500);
-    player.loadVideoById({videoId: id, startSeconds: start, endSeconds: end});
+    player.loadVideoById(segment);
   }
   async function mount() {
     if (navigator.onLine === false) return narrate('Offline · tell the story');
@@ -131,10 +139,14 @@ export function playClip({id, start, end, title, caption}, onClose) {
         width: '100%', height: '100%',
         playerVars: {origin: location.origin, playsinline: 1, rel: 0, controls: 1},
         events: {
-          onReady() { if (current === run) startClip(); },
+          onReady() {
+            if (current !== run) return;
+            ready = true;
+            startClip();
+          },
           onError: fail,
           onAutoplayBlocked() {
-            if (current !== run) return;
+            if (current !== run || remotePaused) return;
             clearTimeout(timer);
             status.textContent = 'Press play in the video.';
             replay.textContent = 'Play';
@@ -148,7 +160,7 @@ export function playClip({id, start, end, title, caption}, onClose) {
               return;
             }
             if (data !== yt.PlayerState.PLAYING) return;
-            if (finished) return player.pauseVideo();
+            if (finished || remotePaused) return player.pauseVideo();
             if (inQuest) {
               resumeClip = true;
               return player.pauseVideo();
@@ -168,8 +180,29 @@ export function playClip({id, start, end, title, caption}, onClose) {
       });
     } catch { fail(); }
   }
-  story.onclick = () => narrate('Tell the story');
-  replay.onclick = () => player ? startClip() : mount();
+  // Commands may arrive before the YouTube iframe is ready. In that case
+  // onReady uses the most recent pause state, without mounting a second iframe.
+  dialog.setClipMode = mode => {
+    if (!dialog.open) return;
+    remotePaused = mode === 'pause';
+    if (mode === 'caption') return narrate('Tell the story');
+    if (mode === 'play') {
+      if (ready) startClip();
+      else if (!alt.hidden) mount();
+    } else if (ready && !finished) {
+      if (remotePaused) {
+        clearTimeout(timer);
+        clearInterval(guard);
+        status.textContent = 'Paused';
+        player.pauseVideo();
+      } else if (mode === 'resume') {
+        status.textContent = 'Resuming…';
+        player.playVideo();
+      }
+    }
+  };
+  story.onclick = () => dialog.setClipMode('caption');
+  replay.onclick = () => dialog.setClipMode('play');
   link.onclick = () => player?.pauseVideo?.();
   get('.film-back').onclick = () => dialog.close();
   dialog.onkeydown = event => {
@@ -182,6 +215,7 @@ export function playClip({id, start, end, title, caption}, onClose) {
     onClose?.();
   };
   dialog.showModal();
-  mount();
+  if (firstMode === 'caption') narrate('Tell the story');
+  else mount();
   return dialog;
 }

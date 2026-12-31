@@ -14,6 +14,7 @@ export function GET() {
 <link rel="stylesheet" href="/chase/show.css">
 <link rel="stylesheet" href="/chase/film.css">
 <link rel="stylesheet" href="/chase/phone.css">
+<link rel="stylesheet" href="/chase/screen.css">
 </head>
 <body>
 <main id="app"><noscript>Enable JavaScript to run The Chase.</noscript></main>

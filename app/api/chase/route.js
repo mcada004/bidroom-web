@@ -6,7 +6,9 @@ export const runtime = "nodejs";
 
 const polls = [0, 12], rounds = [7, 8, 9];
 const moves = ["chase", "sit"];
-const hostActions = ['set', 'reveal', 'story', 'end', 'awards', 'talk', 'pledge'];
+const hostActions = ['set', 'reveal', 'story', 'end', 'awards', 'talk', 'pledge', 'film', 'clock'];
+const clipsByStep = {0:[0], 5:[1,2], 6:[3], 10:[4], 11:[5,6], 12:[7], 13:[8]};
+const screenTimeout = 15;
 const riderActions = ['join', 'vote', 'name', 'nominate', 'elect'];
 const byRider = q => riderActions.includes(q.action) || (q.action === 'sync' && !q.host);
 const validId = id => Number.isInteger(id) && id >= 1 && id <= seats;
@@ -63,7 +65,7 @@ function winner(room, field, team) {
   return publicRider(leaders[draw % leaders.length]);
 }
 
-function snapshot(room, voter) {
+function snapshot(room, voter, display = false) {
   const {code, step, players, results, revision} = room;
   const all = Object.values(players);
   const out = {
@@ -75,9 +77,16 @@ function snapshot(room, voter) {
     out.team = voter.team;
     out.me = publicRider(voter);
     out.canName = canName(room);
+  } else {
+    out.teamSizes = {A:0,B:0};
+    for (const p of all) out.teamSizes[p.team]++;
+    out.now = Date.now();
+    if (room.clock != null) out.clock = room.clock;
+    if (room.film) out.film = room.film;
+    if (display) delete out.mine;
   }
   if (!room.story || !voter) {
-    if (needsRoster(room)) out.roster = all.map(publicRider);
+    if (!display && needsRoster(room)) out.roster = all.map(publicRider);
     if (step === 3) {
       if (room.awards) out.awards = room.awards;
       if (voter) out.myPicks = voter.picks || null;
@@ -112,15 +121,25 @@ function snapshot(room, voter) {
 }
 
 function validate(q) {
-  if (!['create', 'sync', ...hostActions, ...riderActions].includes(q?.action)) fail(400, 'Unknown action.');
+  if (!['create', 'sync', 'watch', ...hostActions, ...riderActions].includes(q?.action)) fail(400, 'Unknown action.');
   if (q.action === 'create') return;
   if (typeof q.code !== 'string' || !/^[A-Z]{6}$/.test(q.code)) fail(400, 'Enter a six-letter room code.');
+  if (q.action === 'watch') {
+    if (q.ping !== undefined && typeof q.ping !== 'boolean') fail(400, 'Invalid screen status.');
+    return;
+  }
   if (!byRider(q)) {
     if (typeof q.host !== 'string' || !/^[0-9a-f]{64}$/.test(q.host)) fail(403, 'Host access required.');
   } else if (typeof q.player !== 'string' || !/^[0-9a-f]{32}$/.test(q.player)) {
     fail(403, 'Join the room first.');
   }
   if (['set', 'vote'].includes(q.action) && !validStep(q.step)) fail(400, 'Invalid slide.');
+  if (q.action === 'film') {
+    if (!validStep(q.step)) fail(400, 'Invalid slide.');
+    if (q.index !== null && (!Number.isInteger(q.index) || q.index < 0 || q.index > 8)) fail(400, 'Invalid clip.');
+    if ((q.index !== null || q.mode !== undefined) && !['play','pause','resume','caption'].includes(q.mode)) fail(400, 'Invalid playback command.');
+  }
+  if (q.action === 'clock' && typeof q.start !== 'boolean') fail(400, 'Choose start or stop.');
   if (q.action === 'name') {
     if (typeof q.name !== 'string' || /[\p{C}\p{Zl}\p{Zp}]/u.test(q.name)) fail(400, 'Use a nickname without control characters.');
     const name = asName(q.name);
@@ -169,16 +188,40 @@ function updateRider(room, q, voter) {
 function change(room, q) {
   const {action, step} = q;
   if (room.story && action !== 'story' && action !== 'sync') fail(409, 'Return to the race first.');
+  if (action === 'film') {
+    const {index,mode}=q;
+    if (room.step !== step || (index !== null && !clipsByStep[step]?.includes(index))) fail(409, 'That clip is not on the current slide.');
+    if ((mode === 'pause' || mode === 'resume') && index !== null &&
+        (room.film?.index !== index || room.film.mode === 'caption')) fail(409, 'Start that clip first.');
+    // Use the room revision as a sequence number so replays are distinct,
+    // including a stop / start pair between two screen polls.
+    room.revision++;
+    if (index === null) delete room.film;
+    else room.film = {index, mode, seq: room.revision};
+  }
+  if (action === 'clock') {
+    if (room.step !== 8 || room.results[8]) fail(409, 'The discussion timer is available during open radio.');
+    if (q.start) room.clock = Date.now()+30000;
+    else delete room.clock;
+    room.revision++;
+  }
   if (action === 'story') {
     const route = q.route ?? null;
     if (q.slide === null) {
       if (room.story) {
         if (room.remaining != null && room.deal?.phase === 'talk') room.deal.until = Date.now() + room.remaining;
+        if (room.clockRemaining != null) room.clock = Date.now() + room.clockRemaining;
+        delete room.clockRemaining;
         delete room.remaining;
         delete room.story;
         room.revision++;
       }
     } else if (room.story?.slide !== q.slide || room.story.route !== route) {
+      delete room.film;
+      if (!room.story && room.clock != null) {
+        room.clockRemaining = Math.max(0,room.clock-Date.now());
+        delete room.clock;
+      }
       if (!room.story && room.step === 9 && room.deal?.phase === 'talk') {
         room.remaining = Math.max(0,room.deal.until-Date.now());
       }
@@ -187,6 +230,8 @@ function change(room, q) {
     }
   }
   if (action === 'set' && step !== room.step) {
+    delete room.film;
+    delete room.clock;
     room.step = step;
     room.revision++;
   }
@@ -220,6 +265,7 @@ function change(room, q) {
     if (room.step === 9 && dealFor(room).phase !== 'vote') fail(409, 'Open the final vote first.');
     if (!room.results[room.step]) {
       room.results[room.step] = score(room, q.manual);
+      delete room.clock;
       room.revision++;
     }
   }
@@ -245,7 +291,7 @@ async function dispatch(q) {
     const room={code,owner:digest(host),expires:now+lifetime*1000,step:0,revision:1,results:{},flips:randomBytes(9).toString('hex')};
     await write(code,room);
     if((await read(code))?.owner!==room.owner)fail(503,'Room did not open. Try again.');
-    return {...snapshot({...room,players:{}}),host};
+    return {...snapshot({...room,players:{}}),host,screenOnline:false};
   }
   const {code}=q;
   const meta=await read(code);
@@ -258,6 +304,14 @@ async function dispatch(q) {
   const order=rows=>rows.filter(Boolean).sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key));
   // Public numbers come from seat slots, never from the guest credential.
   const allPlayers=rows=>Object.fromEntries(order(rows.map((p,i)=>p && {...p,id:i+1})).map((p,i)=>[p.key,{...p,team:i%2?'B':'A'}]));
+  // An audience screen never enters the seating or host-mutation paths.
+  // Presence lives in a separate short-lived key. A ping can never replace a
+  // newer room state or overwrite an incoming player's ballot.
+  const presence=meta.owner+'/screen';
+  if(q.action==='watch'){
+    if(q.ping) await write(presence,now,Math.min(ttl,screenTimeout));
+    return snapshot({...meta,players:allPlayers(await allSeats())},null,true);
+  }
   if(byRider(q)){
     const key=digest(code+q.player), pointer=meta.owner+'/seat/'+key;
     let loc=await read(pointer), record=loc?await read(seat(loc.i)):null;
@@ -319,11 +373,14 @@ async function dispatch(q) {
   if(q.action==='end'){
     await write(code,{closed:true},60);
     const seatsNow=await allSeats();
+    await cache.delete(presence);
     await Promise.allSettled(seatsNow.flatMap((p,i)=>p?[cache.delete(seat(i)),cache.delete(meta.owner+'/seat/'+p.key)]:[]));
     return {closed:true};
   }
-  const room={...meta,players:allPlayers(await allSeats())};
+  const [rows,seen]=await Promise.all([allSeats(),read(presence)]);
+  const room={...meta,players:allPlayers(rows)};
   const out=change(room,q);
+  out.screenOnline = Number.isFinite(seen) && now-seen < screenTimeout*1000;
   if(room.revision!==meta.revision) {
     const {players,...stage}=room;
     if(room.step>=13)stage.summary={polls:out.polls,paired:out.paired,switched:out.switched};

@@ -154,7 +154,7 @@ assert.ok(!JSON.stringify(peek).includes(player(a)));
 assert.ok(!JSON.stringify(peek).includes(host));
 await g('vote',b,{step:7,choice:'sit'});
 const [r1,r1b]=await Promise.all([h('reveal',{step:7,manual:{A:'sit'}}),h('reveal',{step:7})]);
-assert.deepEqual(r1b,r1);
+assert.deepEqual({...r1b,now:r1.now},r1); // server time may tick between responses
 assert.deepEqual(r1.results[7],{A:'chase',B:'sit',a:1,b:3,p:0});
 await g('vote',a,{step:7,choice:'sit'},409);
 await h('set',{step:8});
@@ -268,6 +268,151 @@ for (const step of [7,8,9]) {
 }
 assert.deepEqual((await s('sync')).scores,{A:0,B:0,P:16});
 await s('end');
+
+// A phone host plus a read-only main screen still leaves exactly six riders.
+const show = await req({action:'create'});
+const control = (action,extra={},status) => req({code:show.code,host:show.host,action,...extra},status);
+const watch = (extra={},status) => req({code:show.code,action:'watch',...extra},status);
+const ride = (idx,action,extra={}) => req({code:show.code,action,player:player(idx),...extra});
+const original = db.get(show.code);
+assert.equal(show.screenOnline,false);
+assert.deepEqual(show.teamSizes,{A:0,B:0});
+await watch({ping:'true'},400);
+await watch({code:'other'},400);
+const empty = await watch({ping:true,step:14,player:player(7),choice:'blue',start:true});
+assert.equal(empty.n,0);
+assert.equal(empty.step,0);
+assert.equal(db.get(show.code),original);
+assert.equal((await control('sync')).screenOnline,true);
+function projectorSafe(view) {
+  for (const key of ['roster','mine','me','myPicks','myDirector','screenOnline','host','owner','players','flips','remaining','clockRemaining','expires','summary']) {
+    assert.ok(!(key in view),key);
+  }
+  const json = JSON.stringify(view);
+  assert.ok(!json.includes(show.host));
+  assert.ok(!json.includes(JSON.parse(original).owner));
+  assert.ok(!/[a-f0-9]{32}/.test(json));
+  assert.ok(Number.isFinite(view.now));
+}
+projectorSafe(empty);
+for (const [action,params] of [['film',{step:0,index:0,mode:'play'}],['clock',{start:true}]]) {
+  await req({code:show.code,action,...params},403);
+  await req({code:show.code,action,...params,player:player(1)},403);
+  await control(action,{...params,host:'c'.repeat(64)},403);
+}
+const six=Array.from({length:6},(_,i)=>i);
+await Promise.all(six.map(i=>ride(i,'join')));
+const riders=await Promise.all(six.map(i=>ride(i,'sync')));
+for(const team of ['A','B']) assert.equal(riders.filter(r=>r.team===team).length,3);
+const enrolled=await watch({ping:true});
+assert.equal(enrolled.n,6);
+assert.deepEqual(enrolled.teamSizes,{A:3,B:3});
+assert.deepEqual((await control('sync')).teamSizes,enrolled.teamSizes);
+await ride(0,'name',{name:'Rocket'});
+await ride(0,'vote',{step:0,choice:'blue'});
+const poll=await watch();
+projectorSafe(poll);
+assert.equal(poll.polls[0].blue,1);
+assert.equal(poll.n,6);
+assert.ok(!JSON.stringify(poll).includes('Rocket'));
+const film=(step,index,mode,status)=>control('film',{step,index,mode},status);
+await film(undefined,0,'play',400);
+for(const bad of [undefined,-1,'1',0.1,9]) await film(0,bad,'play',400);
+await film(0,0,'other',400);
+await film(0,1,'play',409);
+await film(0,0,'pause',409);
+const firstFilm=await film(0,0,'play');
+assert.equal(firstFilm.film.index,0);
+assert.equal(firstFilm.film.mode,'play');
+assert.deepEqual((await watch()).film,firstFilm.film);
+assert.equal((await ride(1,'sync')).film,undefined);
+let seq=firstFilm.film.seq;
+for(const mode of ['pause','resume','play','caption']){
+  const cmd=await film(0,0,mode);
+  assert.ok(cmd.film.seq>seq);
+  seq=cmd.film.seq;
+  assert.equal(cmd.film.mode,mode);
+  assert.deepEqual((await watch()).film,cmd.film);
+}
+await film(0,0,'resume',409);
+await film(0,null);
+assert.equal((await watch()).film,undefined);
+assert.ok((await film(0,0,'play')).film.seq>seq);
+await control('story',{slide:0});
+assert.equal((await watch()).film,undefined);
+await film(0,0,'play',409);
+await control('clock',{start:true},409);
+await control('story',{slide:null});
+await control('clock',{start:true},409);
+await control('set',{step:3});
+await ride(1,'nominate',{picks:[riders[0].me.id,null,null,null]});
+const nominations=await watch();
+projectorSafe(nominations);
+assert.equal(nominations.nominationCount,1);
+assert.ok(!nominations.awards && !JSON.stringify(nominations).includes('Rocket'));
+await control('awards');
+assert.equal((await watch()).awards[0].name,'Rocket');
+for(const [step,indices] of [[5,[1,2]],[6,[3]],[10,[4]],[11,[5,6]],[12,[7]],[13,[8]]]){
+  await control('set',{step});
+  assert.equal((await watch()).film,undefined);
+  await film(0,0,'play',409);
+  for(const index of indices){
+    await film(step,index,'play');
+    assert.equal((await watch()).film.index,index);
+  }
+}
+await control('set',{step:8});
+await control('clock',{start:1},400);
+const realTime=Date.now;
+let stamp=realTime();
+Date.now=()=>stamp;
+await watch({ping:true});
+assert.equal((await control('clock',{start:true})).clock,stamp+30000);
+assert.equal((await watch()).clock,stamp+30000);
+assert.ok(!('clock' in (await ride(0,'sync'))));
+stamp+=4000;
+await control('story',{slide:2,route:'A'});
+const detour=await watch();
+projectorSafe(detour);
+assert.deepEqual(detour.story,{slide:2,route:'A'});
+assert.equal(detour.clock,undefined);
+stamp+=12000;
+await watch();
+assert.equal((await control('sync')).screenOnline,false);
+await watch({ping:true});
+assert.equal((await control('sync')).screenOnline,true);
+await control('story',{slide:null});
+assert.equal((await watch()).clock,stamp+26000);
+assert.equal((await control('clock',{start:false})).clock,undefined);
+await control('clock',{start:true});
+assert.equal((await control('set',{step:9})).clock,undefined);
+await control('set',{step:8});
+await control('clock',{start:true});
+assert.equal((await control('reveal',{step:8,manual:{A:'chase',B:'sit'}})).clock,undefined);
+await control('clock',{start:true},409);
+Date.now=realTime;
+await control('set',{step:9});
+await ride(0,'elect',{id:riders[0].me.id});
+const electing=await watch();
+projectorSafe(electing);
+assert.equal(electing.directorCounts[riders[0].team],1);
+assert.ok(!JSON.stringify(electing).includes('Rocket'));
+await control('talk');
+assert.equal((await watch()).deal.directors[riders[0].team].name,'Rocket');
+await control('pledge',{promises});
+await Promise.all(six.map(i=>ride(i,'vote',{step:9,choice:'sit'})));
+const sealed=await watch();
+assert.deepEqual(sealed.counts,{A:3,B:3});
+assert.ok(!sealed.results[9]);
+assert.deepEqual(sealed.deal.promises,promises);
+await control('reveal',{step:9});
+assert.equal((await watch()).scores.P,8);
+assert.equal((await control('sync')).n,6);
+await control('end');
+await watch({},404);
+assert.equal(db.size,3);
+console.log('PASS. Six players, two teams of three, separate host and audience display. No extra seats, ballots or credentials. Remote playback, countdown, story, live display detection and expiry.');
+
 const another = await req({action:'create'});
 const oldNow=Date.now;
 Date.now=()=>oldNow()+1000*3600*9;

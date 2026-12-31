@@ -1,0 +1,94 @@
+/* Laptop pairing uses the same race-night poster treatment as the host. */
+.screen-pair {
+  min-height:100vh;
+  min-height:100svh;
+  display:grid;
+  grid-template-columns:minmax(0,56fr) minmax(0,44fr);
+  background:var(--sun);
+  color:var(--ink);
+}
+.screen-pair-copy {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:clamp(1.6rem,5vh,4.5rem);
+  padding:clamp(1.6rem,5vh,4rem) 1vw clamp(2rem,8vh,7rem) 6vw;
+}
+.screen-pair-copy>a {
+  font:700 clamp(.95rem,1.15vw,1.5rem) var(--sans);
+  color:inherit;
+  text-underline-offset:.22em;
+}
+.screen-pair-title {margin-top:auto}
+.host .screen-pair-title h1 {
+  font-size:clamp(3.3rem,8.65vw,12.8rem);
+  margin:.16em 0 .24em;
+  transform:skewX(-7deg);
+  letter-spacing:-.024em;
+}
+.screen-pair-copy p {
+  max-width:36ch;
+  font-size:clamp(1.15rem,1.65vw,2.25rem);
+  line-height:1.35;
+  letter-spacing:-.015em;
+}
+#screen-connect {width:min(100%,38em);font-size:clamp(1rem,1.3vw,1.9rem)}
+#screen-connect label {
+  display:block;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.09em;
+  margin-bottom:.5em;
+}
+.screen-fields {display:flex;gap:.6em;flex-wrap:wrap}
+#screen-code {
+  width:7em;
+  flex:1;
+  min-width:min(6em,100%);
+  box-sizing:border-box;
+  padding:.35em .42em;
+  color:var(--ink);
+  border:2px solid var(--ink);
+  background:var(--cream);
+  border-radius:6px;
+  font:800 clamp(2rem,3.4vw,4.9rem)/1 var(--display);
+  text-transform:uppercase;
+  text-align:center;
+  letter-spacing:.105em;
+}
+#screen-code::placeholder {color:#777777}
+#screen-code:focus-visible {outline:3px solid var(--blue);outline-offset:2px}
+.host #app #screen-connect button {font-size:1.15em;flex-grow:.35}
+#screen-feedback:not(:empty) {font-weight:700;margin-top:.8em;max-width:37ch}
+.host .screen-pair-help {
+  margin-bottom:auto;
+  font-size:clamp(1rem,1.26vw,1.85rem);
+  max-width:42ch;
+}
+.screen-pair-photo {
+  background:75% center/cover no-repeat url('/chase/alps.webp');
+  clip-path:polygon(16% 0,100% 0,100% 100%,0 100%);
+}
+.screen-offline {
+  position:fixed;
+  top:1rem;
+  left:50%;
+  z-index:20;
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:90%;
+  padding:.9rem 1.2rem;
+  background:var(--ink);
+  color:var(--cream);
+  border:1px solid var(--sun);
+  border-radius:.4rem;
+  font:700 1rem/1.35 var(--sans);
+}
+.screen-offline a {color:var(--sun);margin-left:.4rem}
+@media(max-width:840px), (max-aspect-ratio:1/1) {
+  .screen-pair {grid-template-columns:minmax(0,1fr);grid-template-rows:1fr minmax(18svh,auto)}
+  .screen-pair-copy {padding:clamp(1.25rem,6vw,3rem);gap:1.65rem}
+  .host .screen-pair-title h1 {font-size:clamp(3rem,15.5vw,7rem)}
+  .screen-pair-photo {clip-path:polygon(0 22%,100% 0,100% 100%,0 100%);background-position:50% 45%}
+  .screen-pair-copy p {max-width:42ch}
+}

@@ -439,3 +439,82 @@ dialog.donner{inset:0;position:fixed;margin:0;padding:0;border:0;max-width:none;
  .host .controls .counter{display:none}
  .host #app .promises button{font-size:14px}
 }
+
+/* Private presenter and paired, seat-free laptop display. */
+.modes{display:flex;align-items:center;gap:1.2em;margin-top:.35em;font-size:clamp(15px,1.12vw,26px)}
+.host #app .modes button{min-height:44px}
+.hero .meta{flex-wrap:wrap;gap:1.2em;margin-top:1.7vh}
+@media(min-aspect-ratio:11/10){
+ .splash .hero{padding-top:max(96px,12vh);padding-bottom:4.7vh}
+ .host .hero h1{font-size:clamp(74px,min(14vw,20vh),380px)}
+ .host #app .launch button{padding:.9em 1em}
+}
+@media(max-width:540px){
+ .hero .meta{column-gap:14px;row-gap:10px;margin-top:.8vh}
+ .host #app .launch button{padding:.85em .67em}
+ .splash .hero{padding-top:2.2vh}
+}
+.remote{background:var(--cream);min-height:100svh;min-height:100dvh;max-width:42rem;margin:auto;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.remote .showhead{padding:8px 4%;min-height:58px}
+.host #app .remote button{min-height:44px;touch-action:manipulation}
+.host #app .remote .room{letter-spacing:.1em;color:var(--sun)}
+.remote .rc-status,.remote .rc-row,.remote .rc-top,.remote-tally{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.remote .rc-status{padding:.75rem 5.5%;font-size:clamp(.83rem,3.7vw,.91rem);border-bottom:1px solid #10111533;background:#f2efe4}
+.remote .rc-status b{color:#90520c}
+.remote .rc-status b.online{color:#126140}
+.remote .rc-status b:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:.6em;height:.6em;margin-right:.42em}
+.rc-page{display:flex;flex-direction:column;gap:1.02rem;flex:1;padding:1.08rem 5.5% 1.6rem}
+.rc-top{font-size:.81rem;text-transform:uppercase;letter-spacing:.08em;font-weight:750;color:#364052}
+.host .remote h1{font-size:clamp(2.6rem,11.5vw,3.75rem);line-height:.98}
+.rc-script,.rc-segue{font:500 clamp(1.18rem,5.15vw,1.48rem)/1.39 var(--sans);letter-spacing:-.012em;text-wrap:pretty}
+.rc-segue{font-style:italic;border-left:4px solid var(--sun);padding-left:.82rem}
+.rc-tip{font-size:1rem;line-height:1.44;color:#4c5361}
+.host #app .remote button.rc-jump{font:700 .94rem/1.2 var(--sans);padding:.65rem .85rem;background:#10252e;color:#fffdf5;border-radius:6px;letter-spacing:0}
+.host #app .remote .rc-row .line{font-size:1rem;padding:.55rem 1rem}
+.rc-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.host #app .remote .rc-actions button{padding:.77rem;font-size:1rem;flex:1 1 auto}
+.rc-film{background:var(--ink);color:var(--cream);border-radius:8px;padding:1rem;display:grid;gap:.72rem}
+.rc-film p{line-height:1.45}
+.rc-film b,.host #app .remote .rc-actions .black svg{color:var(--sun)}
+.host #app .remote .rc-film button{border:1px solid #fff9}
+.rc-row{padding-top:.8rem;border-top:1px solid #10111555}
+.rc-promises,.rc-pair>div{border-radius:6px;padding:.95rem;display:grid;gap:.6rem;min-width:0}
+.rc-pair{display:grid;gap:.65rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rc-pair .move{font-size:1.65rem;line-height:1.1}
+.rc-pair .picks{flex-direction:column}
+.rc-pair .pledge{display:grid;font-size:1rem;line-height:1.38}
+.remote .score .team{font-size:1.18rem;gap:.35em;padding:.65em}
+.remote .rc-awards{display:grid;gap:.7rem}
+.remote .controls{padding:9px 5.5% max(10px,env(safe-area-inset-bottom));min-height:70px;justify-content:space-between;gap:1em}
+.host #app .remote .controls .go{padding:.86rem 1.24rem;font-size:1.08rem;margin-left:auto}
+.host #app .remote .controls .back{font-size:1rem}
+.host #app .remote #deal-time{font-size:1.6rem}
+.host #app .remote .promises button{font-size:clamp(14px,3.72vw,16px);flex:1;min-width:0}
+.remote .rc-row #deal-prompt{flex:1 0 55%}
+.sheet.remote-pair .sheetbody{padding:2rem 1.5rem;gap:1rem}
+.sheet.remote-pair .code{font-size:clamp(2.9rem,13vw,5.6rem);max-width:100%}
+.remote-pair .remote-tally{width:100%;padding:.85rem 0;border-block:1px solid #0002}
+.remote-pair #screen-pair{font-weight:bold;color:var(--blue)}
+.remote-pair .actions{justify-content:center}
+.remote-pair .actions button{min-height:44px}
+.donner .dq-route-pick{display:flex;flex-wrap:wrap;gap:.5em}
+.donner .dq-route-pick button{flex:auto;min-height:44px}
+.audience .showhead .watch-count{letter-spacing:.09em;font-weight:800;color:var(--sun)}
+.audience .watch-count span{font-weight:500;letter-spacing:0;margin-left:.7em;color:white}
+.audience .watch-exit{padding:.65rem;font-weight:600;color:var(--cream);text-underline-offset:.25em}
+.audience .controls{min-height:60px}
+.audience .controls #team-count{font-size:clamp(15px,1.28vw,30px)}
+.audience .stage .textlink,.audience .stage .films{display:none}
+.audience .stage .clock,.audience .stage .qrinvite button{cursor:default;transform:none}
+.audience .stage .qrinvite button:disabled,.audience .clock:disabled{opacity:1;cursor:default}
+.audience .negotiation .block{gap:1.2em}
+.audience .qrinvite{width:100%}
+.audience .qrinvite svg{display:block}
+@media(max-width:355px){
+ .remote .rc-status{padding-inline:4%;font-size:.8rem}
+ .host #app .remote button.rc-jump{padding:.6rem .7rem}
+ .rc-pair>div{padding:.75rem}
+ .remote .score .team{padding:.52em}
+}
+.host .audience .stage .qrinvite button{cursor:pointer}
+.rc-connect{padding:.85rem 1rem;background:#fff1b5;color:var(--ink);font-size:1rem;border-left:4px solid #ce9300}
