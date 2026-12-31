@@ -45,8 +45,8 @@ body.phone button,body.phone input {
   touch-action:manipulation;
 }
 body.phone button {cursor:pointer}
-body.phone button:focus-visible,body.phone input:focus-visible {outline:3px solid #cb4818;outline-offset:4px}
-body.phone button[hidden] {display:none}
+body.phone button:focus-visible,body.phone input:focus-visible,body.phone select:focus-visible {outline:3px solid #cb4818;outline-offset:4px}
+body.phone [hidden] {display:none}
 body.phone .ph-head {
   display:flex;
   gap:.45rem;
@@ -81,7 +81,6 @@ body.phone .ph-label,body.phone .ph-team {
 body.phone .ph-team {
   display:inline-block;
   padding:.4rem .75rem;
-  margin:0 0 min(3.4vh,1.8rem);
   letter-spacing:.045em;
   transform:skew(-7deg);
 }
@@ -160,22 +159,37 @@ body.phone .ph-list {margin:1.2rem 0 .8rem;border-block:2px solid}
 body.phone .ph-list>div {display:grid;grid-template-columns:35% 1fr;gap:.6rem;align-items:baseline;padding:.7rem 0}
 body.phone .ph-list>div+div {border-top:1px solid #a4a193}
 body.phone .ph-list b {font:800 1.32rem/1.07 var(--display);text-transform:uppercase}
-body.phone .ph-score {display:grid;grid-template-columns:1fr 1fr;gap:.3rem}
+body.phone .ph-score {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem}
 body.phone .ph-score>div {
   display:flex;
   align-items:center;
   justify-content:space-between;
-  padding:.5rem .8rem;
-  font-size:.94rem;
+  padding:.55rem .35rem;
+  font-size:clamp(.8rem,3.5vw,.94rem);
   font-weight:700;
   gap:.4rem;
+}
+body.phone .ph-score .ph-P {
+  position:relative;
+  color:var(--ph-ink);
+  background:#fff;
+  box-shadow:inset 0 0 0 1px var(--ph-ink);
+}
+body.phone .ph-score .ph-P::after {
+  content:'';
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  height:4px;
+  background:linear-gradient(90deg,#1844dc 20%,#db3221 20% 40%,#101115 40% 60%,#f1b800 60% 80%,#008552 80%);
 }
 body.phone .ph-foot {text-align:center}
 body.phone #ph-switch {font-size:.94rem;padding:.6rem;font-weight:600;text-decoration:underline;text-underline-offset:.22em}
 body.phone .ph-result {border-block:2px solid var(--ph-ink);margin-top:1.55rem;padding:.45rem 0}
 body.phone .ph-result .ph-label {margin:.5rem 0 .2rem}
 body.phone .ph-result .ph-split {display:flex;align-items:center;justify-content:space-between;padding:.6rem 0;gap:.5rem;font-size:1.15rem}
-body.phone .ph-result .ph-split b {min-width:3.2rem}
+body.phone .ph-result .ph-split>b {min-width:3.2rem}
 body.phone .ph-result .ph-split+.ph-split {border-top:1px solid #a4a193}
 body.phone #ph-form {margin-top:1.8rem}
 body.phone #ph-entry {
@@ -193,11 +207,136 @@ body.phone #ph-entry {
 body.phone .ph-join {justify-content:center;min-height:4rem;font-size:1.7rem}
 @media (max-height:735px) {
   body.phone #ph-screen {padding-block:.85rem}
-  body.phone .ph-team {margin-bottom:.85rem}
   body.phone h1 {font-size:clamp(2.3rem,11vw,3.75rem)}
   body.phone .ph-votes {gap:.7rem;margin:1rem 0}
   body.phone .ph-choice {min-height:4.2rem;padding:.45rem .75rem}
   body.phone .ph-head {padding-bottom:.6rem}
+}
+
+/* Room identity and elections */
+body.phone .ph-identity {
+  display:flex;
+  gap:.8rem;
+  align-items:center;
+  min-height:3rem;
+  padding-top:.45rem;
+}
+body.phone .ph-team {flex:none}
+body.phone #ph-name {min-width:0;overflow-wrap:anywhere;font-size:1rem}
+body.phone :is(#ph-edit,#ph-skip) {
+  text-decoration:underline;
+  text-underline-offset:.22em;
+  font-size:.91rem;
+  font-weight:700;
+  padding:0;
+  min-height:2.75rem;
+}
+body.phone #ph-edit {flex:none;margin-left:auto}
+body.phone #ph-rename {margin-top:.6rem;border-bottom:1px solid #a4a193}
+body.phone #ph-rename>div {display:flex;gap:.5rem;margin:.35rem 0 .5rem}
+body.phone #ph-nick,body.phone .ph-role select {
+  font:600 1rem/1.3 var(--sans);
+  color:var(--ph-ink);
+  background:white;
+  border:2px solid var(--ph-ink);
+  border-radius:.38rem;
+  min-width:0;
+  width:100%;
+  min-height:2.85rem;
+  padding:.55rem;
+}
+body.phone #ph-rename button[type=submit] {
+  color:white;
+  background:var(--ph-ink);
+  padding:.5rem 1.25rem;
+  border-radius:.38rem;
+  font-weight:700;
+}
+body.phone #ph-rename small,body.phone #ph-error:not(:empty) {
+  display:block;
+  font-size:.91rem;
+  line-height:1.25;
+}
+body.phone #ph-error:not(:empty) {margin-top:.5rem;color:#993000;font-weight:700}
+body.phone .ph-roles,body.phone .ph-seats {
+  border-block:2px solid var(--ph-ink);
+  margin:1.15rem 0;
+}
+body.phone .ph-role {display:block;padding:.85rem 0}
+body.phone .ph-role+.ph-role {border-top:1px solid #a4a193}
+body.phone .ph-role span>b,body.phone .ph-role>b {
+  display:block;
+  font:800 1.5rem/1 var(--display);
+  text-transform:uppercase;
+}
+body.phone .ph-role small {display:block;margin:.25rem 0 .55rem;font-size:.96rem;line-height:1.25}
+body.phone .ph-role>strong {display:flex;align-items:center;gap:.75rem;font-size:1.2rem;overflow-wrap:anywhere}
+body.phone .ph-chip {
+  padding:.32rem .53rem;
+  min-width:4rem;
+  flex:none;
+  text-align:center;
+  letter-spacing:.05em;
+  font-size:.82rem;
+  font-weight:800;
+  text-transform:uppercase;
+}
+body.phone #ph-saved {margin:.75rem 0 .2rem}
+body.phone .ph-slate {display:grid;gap:.65rem;margin:1.15rem 0}
+body.phone .ph-slate button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.75rem;
+  width:100%;
+  min-height:3.45rem;
+  background:white;
+  padding:.65rem .85rem;
+  text-align:left;
+  overflow-wrap:anywhere;
+  border:2px solid var(--ph-ink);
+  border-radius:.45rem;
+  font-weight:700;
+  font-size:1.12rem;
+}
+body.phone .ph-slate svg {
+  width:1.65rem;
+  height:1.65rem;
+  flex:none;
+  border-radius:50%;
+  border:2px solid var(--ph-ink);
+  color:transparent;
+}
+body.phone .ph-slate button[aria-pressed=true] {
+  background:var(--ph-gold);
+  box-shadow:3px 3px 0 var(--ph-ink);
+}
+body.phone .ph-slate button[aria-pressed=true] svg {color:white;background:var(--ph-ink)}
+body.phone .ph-seats>div {display:flex;align-items:center;gap:.75rem;padding:.6rem 0}
+body.phone .ph-seats>div+div {border-top:1px solid #a4a193}
+body.phone .ph-seats strong {font-size:1.13rem;overflow-wrap:anywhere}
+body.phone .ph-clock {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  padding:1rem;
+  background:var(--ph-ink);
+  color:white;
+  text-transform:uppercase;
+  margin:1rem 0;
+  font:800 clamp(1.3rem,6vw,2rem)/.95 var(--display);
+}
+body.phone .ph-clock strong {font-size:clamp(3rem,17vw,5.75rem);font-variant-numeric:tabular-nums;color:var(--ph-gold)}
+body.phone .ph-clock span {max-width:8ch;text-align:right}
+body.phone .ph-result .ph-split span {flex:1}
+body.phone .ph-result .ph-split small {display:block;font-size:.89rem;line-height:1.2;color:#40414a;margin-top:.14rem}
+body.phone .ph-result .ph-split small b {color:var(--ph-ink)}
+body.phone .ph-score span {line-height:1.15}
+@media(max-width:430px) {
+  body.phone .ph-score>div {flex-direction:column;justify-content:center;gap:.19rem;padding:.45rem .15rem}
+  body.phone .ph-identity {gap:.55rem}
+  body.phone .ph-team {font-size:.78rem;padding:.4rem .5rem}
 }
 
 /* A reading view for the host’s current page. Leave the browser’s pinch zoom available. */

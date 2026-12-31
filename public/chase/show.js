@@ -1,4 +1,4 @@
-import { clips, titles, notes, sources } from './stories.js';
+import { clips, titles, notes, sources, roles, gameWinner } from './stories.js';
 import { qr } from './qr.js';
 import { playClip } from './film.js';
 
@@ -11,9 +11,9 @@ const btn=(label,action,cl='',title='')=>`<button type="button" class="${cl}" da
 const svgbtn=(k,a,l)=>btn(icon(k),a,'tool',l);
 const key='bidroom.chase.host.1';
 const storage=(v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(key));if(v===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(v))}catch{}};
-const zero=()=>({n:0,step:0,counts:{A:0,B:0},polls:{0:{white:0,blue:0},12:{white:0,blue:0}},paired:0,switched:0,results:{},scores:{A:0,B:0}});
+const zero=()=>({n:0,step:0,counts:{A:0,B:0},polls:{0:{white:0,blue:0},12:{white:0,blue:0}},paired:0,switched:0,results:{},scores:{A:0,B:0,P:0}});
 let state=zero(), token='', live=false, atHome=true, busy=false,syncing=false,down=false,lastT=0,manual={},timer=0,alarm=0,offlineReady=false;
-const save=()=>{if(!atHome)storage({state,token,live,stamp:Date.now()})};
+const save=()=>{if(!atHome)storage({state,token,live,stamp:Date.now(),draft:phase()==='talk'?manual.promises:null})};
 const act=(id)=>app.querySelector(`[data-act="${id}"]`);
 const minutes=v=>`${Math.floor(v/60)}:${String(v%60).padStart(2,'0')}`;
 const onRound=()=>state.step>=7&&state.step<=9;
@@ -25,8 +25,10 @@ const overlay=(html,cls='')=>{
  document.body.append(el);el.addEventListener('close',()=>el.remove(),{once:true});el.showModal();el.addEventListener('click',e=>{if(e.target===el)el.close()});return el;
 };
 const panelQR=()=>`<div class="qr">${qr(rejoin())}</div><h2 class="code">${state.code}</h2><p>Share the link below, scan the QR code or enter this code at<br><strong>${location.host}/chase#join</strong></p><p id="joined">${state.n} joined</p>`;
-const help=()=>overlay(`<span class="eyebrow">Host guide · 10–12 min</span><h2>Race night</h2>
-<p><b>Host a room</b> on your phone or laptop. Send the join link to up to 24 people. Everyone follows the slides and votes from their phone. Teams form automatically. Tap the room code to share it again.</p>
+const help=()=>overlay(`<span class="eyebrow">Host guide · 12–15 min</span><h2>Race night</h2>
+<p><b>Host a room</b> on your phone or laptop. Send the join link to up to 24 people. Everyone follows the slides and votes from their phone. Guests can add a nickname for the room. Tap the room code to share it again.</p>
+<p><b>Cast your friends.</b> Everyone nominates riders on stage 4. Reveal the four winners together. These awards don’t affect the score.</p>
+<p><b>Gold, Blue and Pogi</b> all play to win. Round three starts with an election. Send the two directors away for 30 seconds, record their promises, then let everyone vote in secret.</p>
 <p><b>One screen</b> works without phones. Count hands for the two finish predictions. For team rounds, captains write their choices, show them together, then you enter the moves.</p>
 <p><b>Clips</b> play on the host device. Guests get the race story in words and pictures. Close each player to return. If a video won’t load, use the story in the player. Load the show in advance for the offline version. Video always needs internet.</p>
 <p><b>Shortcuts</b> &nbsp; Space or Right for next, Left for back, N for notes, M for stages, F for fullscreen. Esc closes a panel. Your notes appear on this screen.</p>
@@ -41,7 +43,7 @@ const videoCheck=()=>overlay(`<span class="eyebrow">Before you start</span><h2>V
 <p class="hint">If you see ads in the embedded player, try the YouTube option. You’ll need to pause at the time shown and switch back to this tab. Bidroom never needs your password.</p>
 <p class="hint">${offlineReady?'Slides and one-screen game saved on this device.':'Keep this page open if the connection drops.'} Videos need internet.</p>`,'vidcheck');
 function home(){
- atHome=true;stopClock();const old=storage(), resume=old?.stamp>Date.now()-8*3600000;
+ atHome=true;stopClock();clearInterval(dealClock);const old=storage(), resume=old?.stamp>Date.now()-8*3600000;
  app.innerHTML=`<div class="splash">
  <div class="heroimage" role="img" aria-label="Two riders sprint along the Italian Riviera"></div>
  <header class="mast"><span class="mark">${bike} BIDROOM <i></i> RACE NIGHT</span>${btn(icon('qr')+' Join with a code','join','join')}</header>
@@ -49,7 +51,7 @@ function home(){
  <h1>The <br>Chase</h1>
  <p>A cycling game about teamwork,<br class="wide"> timing and trust.</p>
  <div class="launch">${resume?btn('Resume '+(old.live?'room '+old.state.code:'show'),'resume','black'):btn(icon('group')+' Host a room','host','black')}${resume?btn('Start fresh','fresh','line'):btn(icon('tv')+' One screen','local','line')}</div>
- <div class="meta"><span>${icon('clock')} 10–12 min</span><span>${icon('group')} 2 teams</span>${btn('How to play','help','guide')}${btn('Video check','test','guide')}</div>
+ <div class="meta"><span>${icon('clock')} 12–15 min</span><span>${icon('group')} 2 teams</span>${btn('How to play','help','guide')}${btn('Video check','test','guide')}</div>
  </section><div class="stamp">MILANO <i></i> SANREMO</div></div><div role="status" id="toast"></div>`;
 }
 function showQR(){
@@ -62,7 +64,7 @@ function runningFooter(){
  ${btn(icon('notes')+'<span>Notes</span>','notes','tool notetool','Speaker notes (N)')}
  <div class="track" aria-hidden="true"><i style="width:${100*(i+1)/15}%"></i></div><b class="counter">${String(i+1).padStart(2,'0')} / 15</b>
  ${svgbtn('full','fullscreen','Fullscreen (F)')}${i>0?btn('Back','prev','back'):''}
- ${btn(i===14?'Finish show':needResult()?'Reveal moves':i===12?'Lock votes':i===0?'Lock picks':'Next','next','gold go')}</footer>`;
+ ${btn(nextLabel(),'next','gold go')}</footer>`;
 }
 function header(){
  return `<header class="showhead">${emblem}<span>${['SAN REMO  /  2026','RACE NIGHT','CYCLING 101','CYCLING 101','SLOVENIA','ZÜRICH  /  2024','ZÜRICH  /  2024','STRATEGY GAME','STRATEGY GAME','STRATEGY GAME','ZÜRICH  /  2024','SAN REMO  /  2026','SAN REMO  /  2026','SAN REMO  /  2026','RACE RESULTS'][state.step]}</span>
@@ -97,22 +99,125 @@ function startClock(ms){
   else $('secs').textContent=clockText();
  },250);
 }
+// The two teams cast ballots. Pogi scores whenever both teams let him ride away.
+const teamIds=['A','B'];
+const teamName=t=>t==='A'?'Gold':'Blue';
+const moveLabel=move=>move==='chase'?'Chase':move==='sit'?'Sit back':'No promise';
+const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const phase=()=>state.step!==9||state.results[9]?'':state.deal?.phase||'elect';
+const castOpen=()=>state.step===3&&!state.awards;
+function nextLabel(){
+ if(castOpen())return 'Reveal roles';
+ if(phase()==='elect')return 'Start 30s';
+ if(phase()==='talk')return 'Open vote';
+ if(needResult())return 'Reveal moves';
+ return ({0:'Lock picks',12:'Lock votes',14:'Finish show'})[state.step]||'Next';
+}
 function scoreStrip(){
- const s=state.scores;return `<div class="score"><div class="team goldteam">Gold <b>${s.A}</b></div><span>Points</span><div class="team blueteam">Blue <b>${s.B}</b></div></div>`;
+ const s=state.scores;
+ return `<div class="score" aria-label="Standings">
+  <div class="team goldteam">Gold <b>${s.A}</b></div>
+  <div class="team blueteam">Blue <b>${s.B}</b></div>
+  <div class="team pogiteam">Pogi <b>${s.P||0}</b></div>
+ </div>`;
+}
+function castStage(){
+ const revealed=!!state.awards;
+ const tiles=roles.map(([role,copy],i)=>{
+  const name=state.awards?.[i]?.name;
+  const value=revealed?`<strong class="award-name">${name?escapeText(name):'No nomination'}</strong>`:
+   live?'':`<input type="text" maxlength="18" autocomplete="off" id="role${i}" aria-label="${role} winner" placeholder="Winner’s nickname">`;
+  return `<div><b>${role}</b><span>${copy}</span>${value}</div>`;
+ }).join('');
+ const help=revealed?'The room has spoken. Each team picks its own director in the final round.':
+   live?`<strong id="nominees">${nominationText()}</strong> · Vote on your phone. Ties go to a draw.`:'Vote by show of hands and enter the winners below.';
+ return `<div class="roles casting${revealed?' awarded':''}"><div class="flag">RIDER PERSONALITIES</div><h1>${revealed?'Meet the team':'Cast your friends'}</h1>
+ <div class="castinfo"><p>${help}</p>${revealed?'':btn('Skip','skipCast','textlink')}</div>
+ <div class="cast">${tiles}</div></div>`;
+}
+function nominationText(){return (state.nominationCount||0)+' of '+state.n+' ballots in'}
+function directorText(t){
+ const number=state.directorCounts?.[t]||0;
+ const total=state.roster?.filter(r=>r.team===t).length||0;
+ return total?number+' of '+total+' votes':'Choose in person';
+}
+function directorName(t){
+ const name=state.deal?.directors?.[t]?.name;
+ return name?escapeText(name):teamName(t)+' director';
+}
+function roundBar(i){
+ return `<div class="roundtop"><div class="flag">ROUND ${i-6} / 3 ${i===9?'&nbsp; · &nbsp; 2× POINTS':''}</div>${scoreStrip()}</div>`;
+}
+function teamBlocks(draw){
+ return `<section class="teamstage">${teamIds.map(t=>`<div class="block ${t==='A'?'goldteam':'blueteam'}"><span class="teamname">${teamName(t)}</span>${draw(t)}</div>`).join('')}</section>`;
+}
+function election(){
+ const method=live?'Vote on your phone for one teammate to represent you. If a team skips the vote, pick a volunteer.':'Elect one director per team by show of hands. Enter their names below.';
+ return `<div class="round negotiation">${roundBar(9)}
+ <h1>Elect your directors</h1><p>${method}</p>
+ ${teamBlocks(t=>live?`<div class="move" id="elect${t}">${directorText(t)}</div>`:
+  `<input type="text" id="director${t}" maxlength="18" autocomplete="off" aria-label="${teamName(t)} director" placeholder="Director’s nickname">`)}
+ <div class="endline"><p>The two directors get 30 seconds in private. If both teams sit back, Pogi gets 8.</p>${btn('Rules','rules','textlink')}</div></div>`;
+}
+function promiseButtons(t){
+ return ['chase','sit','none'].map(move=>{
+  const picked=manual.promises?.[t]===move;
+  return `<button type="button" data-act="promise${t}${move}" aria-pressed="${picked}" class="${picked?'picked':''}">${moveLabel(move)}</button>`;
+ }).join('');
+}
+let serverOffset=0;
+function talkSeconds(){
+ return Math.max(0,Math.min(30,Math.ceil(((state.deal?.until||0)-Date.now()-(live?serverOffset:0))/1000)));
+}
+function talkTime(){
+ const n=talkSeconds();
+ return n?n+'s':'Time!';
+}
+function negotiation(){
+ return `<div class="round negotiation">${roundBar(9)}
+ <div class="deal-heading"><h1>The backroom deal</h1><b id="deal-time" role="timer">${talkTime()}</b></div>
+ <p id="deal-prompt">${talkSeconds()?'Directors, step away and negotiate. Everyone else, stay put.':'Directors, report back. What did you agree to?'}</p>
+ ${teamBlocks(t=>`<strong class="director">${directorName(t)}</strong><div role="group" aria-label="${teamName(t)} promise" id="promises${t}" class="picks promises">${promiseButtons(t)}</div>`)}
+ <div class="endline"><p>Record each team’s promise, then open the secret vote. No one has to keep their word.</p></div></div>`;
+}
+let dealClock=0;
+function checkDealClock(){
+ if(phase()!=='talk'||atHome||!$('deal-time')){clearInterval(dealClock);return}
+ if(questActive||state.story)return;
+ $('deal-time').textContent=talkTime();
+ if(!talkSeconds()){
+  $('deal-prompt').textContent='Directors, report back. What did you agree to?';
+  clearInterval(dealClock);
+ }
+}
+function promiseSummary(t,result){
+ const promise=state.deal?.promises?.[t];
+ if(!promise)return '';
+ const said=promise==='none'?'No promise':'Promised to '+moveLabel(promise).toLowerCase();
+ const kept=result&&promise!=='none'?result[t]===promise?'Kept':'Broken':'';
+ return `<div class="pledge"><strong>${directorName(t)}</strong><span>${said}${kept?' · <b>'+kept+'</b>':''}</span></div>`;
 }
 function round(i){
- const r=state.results[i],head=r?(r.a===r.b?'Tadej gets away!':(r.a>r.b?'Gold':'Blue')+' wins!'):titles[i],desc=r?(r.a===r.b?'Nobody chased. Nobody scored.':r.A===r.B?'Both teams chased. A coin flip settled the sprint.':'One team took the wind. The other took the win.'):['No talking. Pick your move in secret.','You have 30 seconds to make a deal. Promises are optional.','Send one negotiator per team. Everyone still gets a vote.'][i-7];
- const nudge=live?'Your team’s majority decides. Tied votes go to a coin flip.':'Captains, write your moves in secret. Show them together, then enter them here.';
- return `<div class="round"><div class="roundtop"><div class="flag">ROUND ${i-6} / 3 ${i===9?'&nbsp; · &nbsp; 2× POINTS':''}</div>${scoreStrip()}</div>
- <h1>${head}</h1><p>${desc}</p>
- <section class="teamstage">${['A','B'].map((t,x)=>`<div class="block ${x?'blueteam':'goldteam'}"><span class="teamname">${x?'Blue':'Gold'}</span>${r?`<div class="move">${r[t]==='sit'?'Sit back':'Chase'} <b>+${r[x?'b':'a']}</b></div>`:`<div id="moves${t}">${movepad(t)}</div>`}</div>`).join('')}</section>
- <div class="endline"><p>${r?(i===9?'That’s the game. Back to the real race.':'Score locked. Settle your differences next round.'):nudge}</p>${!r?`${i>7?btn(icon('clock')+`<span id="secs">${clockText()}</span>`,'timer','clock'):''}${btn('Rules','rules','textlink')}`:''}</div></div>`;
+ if(phase()==='elect')return election();
+ if(phase()==='talk')return negotiation();
+ const r=state.results[i];
+ const roundName=!r?'':r.a===r.b?'Pogi gets away!':teamName(r.a>r.b?'A':'B')+' wins the round!';
+ const head=r?(i===9?gameWinner(state.scores):roundName):i===9?'Keep the deal?':titles[i];
+ const desc=r?(r.A===r.B?(r.A==='sit'?'Both teams sat back. Pogi rode away'+(r.p?' with '+r.p+' points.':'.'):'Both teams chased. A coin flip decided the sprint.'):
+  teamName(r.A==='chase'?'A':'B')+' took the wind. '+teamName(r.A==='sit'?'A':'B')+' won the sprint.'):
+  ['No talking. Pick your move in secret.','You have 30 seconds to persuade the other team to chase.',live?'Everyone votes privately, directors included. Will you honor the deal?':'Collect secret votes from everyone, including the directors.'][i-7];
+ const nudge=live?'Your team’s majority decides. Tied votes go to a coin flip.':'Captains, count your team’s votes. Write down both moves before entering them.';
+ const blocks=teamBlocks(t=>(i===9?promiseSummary(t,r):'')+(r?
+   `<div class="move">${moveLabel(r[t])} <b>+${t==='A'?r.a:r.b}</b></div>`:`<div id="moves${t}">${movepad(t)}</div>`));
+ return `<div class="round game-round">${roundBar(i)}
+ <h1>${head}</h1><p>${desc}</p>${blocks}
+ <div class="endline"><p>${r?(i===9?'That’s the game. Now see how the real chase ended.':'Score locked. On to the next round.'):nudge}</p>${!r?`${i===8?btn(icon('clock')+`<span id="secs">${clockText()}</span>`,'timer','clock'):''}${btn('Rules','rules','textlink')}`:''}</div></div>`;
 }
 function movepad(t){
  if(live&&(!manual.enabled||state.counts[t]))return `<div class="move">${state.counts[t]||0} ${state.counts[t]===1?'vote':'votes'}</div>`;
- return `<div class="picks">${['chase','sit'].map(k=>btn(k==='chase'?'Chase':'Sit back','move'+t+k,manual[t]===k?'picked':'')).join('')}</div>`;
+ return `<div class="picks">${['chase','sit'].map(k=>btn(moveLabel(k),'move'+t+k,manual[t]===k?'picked':'')).join('')}</div>`;
 }
-const rules=`<div class="rules"><div><b>Both chase</b><span>Coin flip. Winner gets 3, runner-up gets 1.</span></div><div><b>One chases</b><span>Chaser gets 1. The rider behind gets 3.</span></div><div><b>Both sit back</b><span>Tadej wins. Both teams get 0.</span></div></div>`;
+const rules=`<div class="rules"><div><b>Both chase</b><span>Coin flip. Winner gets 3, runner-up gets 1.</span></div><div><b>One chases</b><span>Chaser gets 1. The rider behind gets 3.</span></div><div><b>Both sit back</b><span>Pogi takes 4. Both teams get 0.</span></div></div>`;
 
 function body(i){
  switch(i){
@@ -120,27 +225,32 @@ function body(i){
  case 1:return split('THE CHASE  /  NEW YEAR’S EVE','Would you<br>help a rival?',`<p>One rider is getting away. The only people who can help you catch him also want to beat you.</p>`,'alps','intro');
  case 2:return `<div class="lesson"><div class="flag">DRAFTING</div><h1>Who’s doing the work?</h1><div class="wind">
  <div class="cutAir"><strong>Front rider</strong>${bike}<b>Takes the wind</b></div><div class="shelter"><strong>Second rider</strong>${bike}<b>Saves energy</b></div></div><p>Take turns at the front and you both get a break. But only one of you can win.</p></div>`;
- case 3:return `<div class="roles"><div class="flag">CAST YOUR FRIENDS</div><h1>The group project</h1><div class="cast">${[['Leader','Gets the glory.'],['Domestique','Brings the bottles. Takes the wind.'],['Sprinter','Shows up for the last 15 seconds.'],['Team director','Yells advice from a car.']].map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('')}</div><p>Who in this room gets each job?</p></div>`;
+ case 3:return castStage();
  case 4:return split('THE RIDER TO CATCH  /  ZÜRICH 2024','Tadej<br>Pogačar','<p>He’s already won the Giro d’Italia and the Tour de France this season.</p><div class="medals">Now you’re racing him for the world title. How much of a head start would you give him?</div>','pogi','yellow');
  case 5:return split('ZÜRICH  /  170 MILES','When would<br>you attack?','<p>With 1, 5, 15 or 62 miles left?</p><p class="small">Watch the rider in green.</p><div class="films">'+film(1,'First move')+film(2,'Solo move')+'</div>','alps','attack');
- case 6:return `<div class="brief"><div class="flag">16 KM LEFT &nbsp; / &nbsp; ABOUT 40 SECONDS BACK</div><h1>Seven against one</h1><div class="briefrow"><div><p>Split into Gold and Blue. Do you chase Tadej or let the other team do the work?</p>${film(3,'See the chase')}</div><div>${rules}<small>Three rounds. Double points in the last one.</small></div></div></div>`;
+ case 6:return `<div class="brief"><div class="flag">16 KM LEFT &nbsp; / &nbsp; ABOUT 40 SECONDS BACK</div><h1>Seven against one</h1><div class="briefrow"><div><p>Gold and Blue are chasing Pogi. Let him get away and he can beat both teams.</p>${film(3,'See the chase')}</div><div>${rules}<small>Most points wins. All points double in round three.</small></div></div></div>`;
  case 7:case 8:case 9:return round(i);
  case 10:return split('THE REAL RACE  /  ZÜRICH','Did they<br>catch him?',`<p>Four kilometers later, the gap was still about 40 seconds.</p>${film(4)}`,'alps','ch');
  case 11:return split('MILAN–SAN REMO  /  MARCH 2026','32 km to go','<p>The world champion hits the deck. What would you do?</p><p class="small">Quit, catch up and rest, or attack?</p><div class="films">'+film(5)+film(6)+'</div>','pogi','crash');
  case 13:return `<div class="sprint"><div class="flag">MILAN–SAN REMO  /  PICKS LOCKED</div><h1>One last sprint.<br>Two riders.</h1>${film(8,'Play the finish')}</div>`;
- case 14:{let s=state.scores,p=state.polls;return split('MILAN–SAN REMO  /  WHITE WINS','Pogačar!','<p>'+(state.paired?`${state.switched} of ${state.paired} voters switched sides.`:'Who changed their mind?')+'</p><div class="stats"><div>First pick <b>'+p[0].white+' white · '+p[0].blue+' blue</b></div><div>Final pick <b>'+p[12].white+' white · '+p[12].blue+' blue</b></div></div>'+scoreStrip()+`<div class="outro">${s.A===s.B?'Teams tied.':(s.A>s.B?'Gold':'Blue')+' wins the game.'} Happy New Year!</div>`,'pogi','final')}
+ case 14:{const p=state.polls;return split('MILAN–SAN REMO  /  WHITE WINS','Pogačar!','<p>'+(state.paired?`${state.switched} of ${state.paired} voters switched sides.`:'Who changed their mind?')+'</p><div class="stats"><div>First pick <b>'+p[0].white+' white · '+p[0].blue+' blue</b></div><div>Final pick <b>'+p[12].white+' white · '+p[12].blue+' blue</b></div></div>'+scoreStrip()+`<div class="outro">${gameWinner(state.scores)} Happy New Year!</div>`,'pogi','final')}
  }
 }
 function render(){
+ clearInterval(dealClock);
  const i=state.step;
  app.innerHTML=`<div class="screen"><div id="outage" ${down?'':'hidden'}>Reconnecting to phones… ${btn('Use one screen','switch')}</div>${header()}<section class="stage stage${i}">${body(i)}</section>${runningFooter()}</div><div id="toast" role="status"></div>`;
+ if(phase()==='talk')dealClock=setInterval(checkDealClock,250);
+ window.scrollTo?.(0,0);
 }
 function patch(){
  if(atHome)return;
  const txt=(id,s)=>{let el=$(id);if(el)el.textContent=s};
  txt('present',state.n+' joined');txt('joined',state.n+' joined');
  if(state.polls[state.step])for(const c of ['blue','white'])txt('count'+c,state.polls[state.step][c]);
- if(needResult())for(const t of ['A','B']){
+ if(castOpen())txt('nominees',nominationText());
+ if(phase()==='elect')for(const t of teamIds)txt('elect'+t,directorText(t));
+ if(needResult()&&(!phase()||phase()==='vote'))for(const t of teamIds){
  let m=$('moves'+t);if(m&&(!manual.enabled||state.counts[t]))m.innerHTML=movepad(t)}
  if($('outage'))$('outage').hidden=!down;
 }
@@ -148,6 +258,7 @@ async function request(action,args={},ms=9500){
  const res=await fetch('/api/chase',{method:'POST',signal:AbortSignal.timeout(ms),headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code:state.code,host:token,...args})});
  let data=await res.json();
  if(!res.ok)throw Object.assign(new Error(data.error||'Room unavailable.'),{status:res.status});
+ if(Number.isFinite(data.now))serverOffset=data.now-Date.now();
  return data;
 }
 async function sync(){
@@ -156,7 +267,8 @@ async function sync(){
  syncing=true;
  try{const data=await request('sync',{},8000);
  if(live&&!atHome&&state.code===data.code&&!busy&&!pendingPage&&data.revision>=state.revision){
-  const redraw=state.step!==data.step||!!state.results[data.step]!==!!data.results[data.step];
+  const redraw=state.step!==data.step||!!state.results[data.step]!==!!data.results[data.step]
+    ||!!state.awards!==!!data.awards||state.deal?.phase!==data.deal?.phase;
   down=false;state=data;save();pageStatus();if(redraw){manual={};stopClock();render()}else patch()
  }}catch{if(live&&!atHome){down=true;patch();pageStatus()}}finally{syncing=false}
 }
@@ -172,12 +284,47 @@ async function start(mode){
  else { state=zero();token='';live=mode==='host';
  if(live){const d=await request('create');token=d.host;delete d.host;state=d}
  }
- manual={};atHome=false;down=false;save();render();if(mode==='host')showQR();if(mode==='resume'&&live&&state.story)await donnerQuest(false,state.story);
+ manual=mode==='resume'&&old?.draft&&phase()==='talk'?{promises:old.draft}:{};
+ atHome=false;down=false;save();render();if(mode==='host')showQR();if(mode==='resume'&&live&&state.story)await donnerQuest(false,state.story);
 }
 function menu(){
  overlay(`<span class="eyebrow">The Chase</span><h2>Stages</h2><div class="index">${titles.map((s,i)=>btn(`<em>${i+1}</em> ${s}`,'go'+i,state.step===i?'here':'')).join('')}</div><div class="actions">${btn('Host guide','help','line')}${btn('Video check','test','line')}${live?btn('Use one screen','switch','line'):''}${btn('End show','end','black')}</div>`);
 }
+function readRider(id){
+ const name=$(id)?.value?.trim().slice(0,18);
+ return name?{name}:null;
+}
+async function sealRoles(){
+ if(live){
+  if(!state.nominationCount){
+   state=await request('sync');
+   patch();
+   if(!state.nominationCount)return message('Waiting for nominations. You can also skip this vote.');
+  }
+  state=await request('awards');
+ }else{
+  const winners=roles.map((_,i)=>readRider('role'+i));
+  if(!winners.some(Boolean))return message('Enter at least one nickname or skip this vote.');
+  state.awards=winners;
+ }
+ down=false;save();render();
+}
+async function startDeal(){
+ if(live)state=await request('talk');
+ else state.deal={phase:'talk',directors:{A:readRider('directorA'),B:readRider('directorB')},until:Date.now()+30000};
+ manual={};down=false;save();render();
+}
+async function openVote(){
+ const promises=manual.promises;
+ if(!promises?.A||!promises.B)return message('Pick a promise for each team. Choose “No promise” if they made no deal.');
+ if(live)state=await request('pledge',{promises});
+ else state.deal={...state.deal,phase:'vote',promises};
+ manual={};down=false;save();render();
+}
 function nextStep(){
+ if(castOpen())return sealRoles();
+ if(phase()==='elect')return startDeal();
+ if(phase()==='talk')return openVote();
  if(needResult())return reveal();
  if(state.step===14)return endPrompt();
  return go(state.step+1);
@@ -191,15 +338,20 @@ async function go(i){
 function coin(){return crypto.getRandomValues(new Uint8Array(1))[0]%2}
 async function reveal(){
  let i=state.step;
- if(!needResult())return;
+ if(!needResult()||i===9&&phase()!=='vote')return;
  if(['A','B'].some(t=>!(live&&state.counts[t])&&!manual[t])){
+  if(live){
+   state=await request('sync');patch();
+   if(teamIds.every(t=>state.counts[t]||manual[t]))return reveal();
+  }
   manual.enabled=true;render();message(live?'Wait for each team to vote, or enter missing moves here.':'Choose a move for both teams.');return
  }
  if(live){state=await request('reveal',{step:i,manual:{A:manual.A,B:manual.B}});down=false}
  else{
  const {A,B}=manual;const k=i===9?2:1, goldWin=A===B?coin():A==='sit', zero=A==='sit'&&B==='sit';
  const a=zero?0:k*(goldWin?3:1), b=zero?0:k*(goldWin?1:3);
- state.scores.A+=a;state.scores.B+=b;state.results[i]={A,B,a,b};
+ const p=zero?4*k:0;
+ state.scores.A+=a;state.scores.B+=b;state.scores.P=(state.scores.P||0)+p;state.results[i]={A,B,a,b,p};
  }
  manual={};stopClock();save();render();
 }
@@ -208,6 +360,7 @@ function restoreTV(){
  pendingPage=null;
  const last=state.step;
  if(live)request('end',{},3500).catch(()=>{});
+ if(phase()==='talk')state.deal.until-=serverOffset;
  token='';live=false;down=false;manual={};state.code='';state.n=0;state.counts={A:0,B:0};state.step=last;state.paired=state.switched=0;
  stopClock();save();render();
 }
@@ -229,7 +382,12 @@ async function handle(a){
    let preview=a==='previewCH'?clips[1]:clips[0];
    return playClip({...preview,title:a==='previewCH'?'Zürich test':'San Remo test',end:preview.start+(a==='previewCH'?7:4)},videoCheck)
  }
- if(a==='notes')return overlay(`<span class="eyebrow">Speaker notes &nbsp; / &nbsp; ${state.step+1} of 15</span><h2>${titles[state.step]}</h2><p>${notes[state.step]}</p>${btn('Back to show','close','black')}`);
+ if(a==='notes'){
+  const line='“Actually, this raises another interesting question about group decision-making.”';
+  const cue=phase()==='talk'?`<div class="cue"><b>After the directors report back</b>${live?'<span>Say this, then tap the line.</span>'+btn(line,'cutaway'):'<p>'+line+'</p>'}</div>`:'';
+  return overlay(`<span class="eyebrow">Speaker notes &nbsp; / &nbsp; ${state.step+1} of 15</span><h2>${titles[state.step]}</h2><p>${notes[state.step]}</p>${cue}${btn('Back to show','close','black')}`);
+ }
+ if(a==='cutaway'&&live&&phase()==='talk')return donnerQuest(false,null,true);
  if(a==='switch')return overlay(`<h2>Switch to one screen?</h2><p>Keep the current score and finish by hand. Phones will no longer vote in this show.</p><div class="actions">${btn('Cancel','close','line')}${btn('Use one screen','tvonly','black')}</div>`);
  if(a==='tvonly')return restoreTV();
  if(a==='menu')return menu();
@@ -239,6 +397,15 @@ async function handle(a){
  if(a==='fullscreen'){if(document.fullscreenElement)return document.exitFullscreen();if(document.documentElement.requestFullscreen)return document.documentElement.requestFullscreen();return message('Use the browser’s full screen control.')}
  if(a==='prev')return go(state.step-1);
  if(a==='next')return nextStep();
+ if(a==='skipCast'&&castOpen())return go(4);
+ if(a.startsWith('promise')&&phase()==='talk'){
+  const t=a[7], move=a.slice(8);
+  if(!teamIds.includes(t)||!['chase','sit','none'].includes(move))return;
+  manual.promises={...manual.promises,[t]:move};
+  save();
+  $('promises'+t).innerHTML=promiseButtons(t);
+  return;
+ }
  if(a.startsWith('go'))return go(Number(a.slice(2)));
  if(a.startsWith('clip')){let c=clips[Number(a.slice(4))];
  if(tabPref()){
@@ -246,7 +413,7 @@ async function handle(a){
  return overlay(`<span class="eyebrow">YouTube playback</span><h2>Pause at ${minutes(c.end)}</h2><p>${c.title} · ${minutes(c.start)} to ${minutes(c.end)}. Pause manually, then return to this tab.</p><a class="watch" target="_blank" href="${href}" rel="noopener">Play on YouTube</a><details><summary>Tell the story</summary><p>${c.caption}</p></details>${btn('Return to show','close','black')}`);
  }
  return playClip(c,()=>act(a)?.focus({preventScroll:true}))}
- if(a.startsWith('move')){manual[a[4]]=a.slice(5);$('moves'+a[4]).innerHTML=movepad(a[4]);return}
+ if(a.startsWith('move')&&needResult()&&(!phase()||phase()==='vote')){manual[a[4]]=a.slice(5);$('moves'+a[4]).innerHTML=movepad(a[4]);return}
  if(a.startsWith('plus')||a.startsWith('minus')){
  const c=a.endsWith('white')?'white':'blue',p=state.polls[state.step];p[c]=Math.max(0,p[c]+(a.startsWith('plus')?1:-1));patch();save();return;
  }
@@ -262,7 +429,7 @@ async function run(a){
  if(a==='host'&&startBtn){startBtn.disabled=true;startBtn.textContent='Opening room…'}
  try{
   // A fast Next or Reveal immediately after closing must follow the room reset.
-  if(pendingPage&&(['prev','next','home','clear'].includes(a)||a.startsWith('go'))){
+  if(pendingPage&&(['prev','next','home','clear','skipCast'].includes(a)||a.startsWith('go'))){
    await sendPages();
    if(pendingPage&&a!=='clear')return message('Reconnecting to phones. Try again in a moment.');
   }
@@ -308,13 +475,14 @@ function sharePage(slide,route=null){
  pageStatus();
  sendPages();
 }
-async function donnerQuest(readAll=false,initial=null){
- if(questActive)return;
+async function donnerQuest(readAll=false,initial=null,fromNotes=false){
+ if(questActive||(busy&&!initial&&!fromNotes))return;
  const media=document.querySelector('dialog.film[open]');
  const sheet=document.querySelector('dialog.sheet[open]');
  if(sheet)sheet.close();
  questActive=true;
  const sharing=live&&!atHome;
+ const dealLeft=!sharing&&phase()==='talk'?Math.max(0,state.deal.until-Date.now()):0;
  const left=Math.max(0,lastT-Date.now());
  const roundStep=state.step;
  if(left)stopClock();
@@ -323,6 +491,7 @@ async function donnerQuest(readAll=false,initial=null){
   if(!questActive)return;
   questActive=false;
   if(sharing)sharePage(null);
+  if(dealLeft&&phase()==='talk'){state.deal.until=Date.now()+dealLeft;save()}
   if(left&&state.step===roundStep&&needResult()&&$('secs')){
    startClock(left);
   }
@@ -382,6 +551,7 @@ function boot(){
  home();listenForDonner();document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b)run(b.dataset.act)});
  document.addEventListener('keydown',e=>{
  if(questActive||e.defaultPrevented||atHome||e.altKey||e.ctrlKey||e.metaKey||e.repeat||document.querySelector('dialog[open]'))return;
+ if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[role="textbox"]'))return;
  if(e.key===' '&&document.activeElement?.matches('button:focus-visible'))return;
  const action=({ArrowLeft:'prev',ArrowRight:'next',' ':'next',n:'notes',m:'menu',f:'fullscreen',q:'qr'})[e.key.length===1?e.key.toLowerCase():e.key];
  if(action){e.preventDefault();run(action)}

@@ -6,6 +6,17 @@ export const runtime = "nodejs";
 
 const polls = [0, 12], rounds = [7, 8, 9];
 const moves = ["chase", "sit"];
+const hostActions = ['set', 'reveal', 'story', 'end', 'awards', 'talk', 'pledge'];
+const riderActions = ['join', 'vote', 'name', 'nominate', 'elect'];
+const byRider = q => riderActions.includes(q.action) || (q.action === 'sync' && !q.host);
+const validId = id => Number.isInteger(id) && id >= 1 && id <= seats;
+const fallback = id => 'Rider ' + String(id).padStart(2, '0');
+const publicRider = ({id, name, team}) => ({id, name: name || fallback(id), team});
+const dealFor = room => room.deal || {phase: room.results[9] ? 'vote' : 'elect'};
+const needsRoster = room => (room.step === 3 && !room.awards) || (room.step === 9 && dealFor(room).phase === 'elect');
+const canName = room => !room.story && room.step <= 9 && dealFor(room).phase === 'elect' && !(room.step === 3 && room.awards);
+const asName = name => name.normalize('NFKC').trim().replace(/ +/g, ' ');
+const canonical = name => asName(name).toUpperCase();
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const digest = value => createHash("sha256").update(value).digest("hex");
 const newCode = () => Array.from({length: 6}, () => alphabet[randomInt(alphabet.length)]).join("");
@@ -30,10 +41,26 @@ function score(room, manual) {
     return margin === 0 ? moves[flip(team==='A'?0:1)] : margin > 0 ? 'chase' : 'sit';
   }
   const A = decide('A'), B = decide('B');
-  if (A === 'sit' && B === 'sit') return {A, B, a: 0, b: 0};
-  const aWins = A === B ? flip(2) === 1 : A === 'sit';
   const scale = step === 9 ? 2 : 1;
-  return {A, B, a: (aWins ? 3 : 1) * scale, b: (aWins ? 1 : 3) * scale};
+  if (A === 'sit' && B === 'sit') return {A, B, a: 0, b: 0, p: 4 * scale};
+  const aWins = A === B ? flip(2) === 1 : A === 'sit';
+  return {A, B, a: (aWins ? 3 : 1) * scale, b: (aWins ? 1 : 3) * scale, p: 0};
+}
+
+// Each field gets a separate draw from the room’s private random seed.
+// Repeated reveals of the same election cannot reroll a tie.
+function winner(room, field, team) {
+  const candidates = Object.values(room.players).filter(p => !team || p.team === team);
+  const totals = new Map();
+  for (const voter of candidates) {
+    const id = team ? voter.director : voter.picks?.[field];
+    if (id) totals.set(id, (totals.get(id) || 0) + 1);
+  }
+  const top = Math.max(0, ...totals.values());
+  const leaders = candidates.filter(p => totals.get(p.id) === top).sort((a,b)=>a.id-b.id);
+  if (!leaders.length) return null;
+  const draw = parseInt(digest(room.flips + '/' + (team || field)).slice(0,8),16);
+  return publicRider(leaders[draw % leaders.length]);
 }
 
 function snapshot(room, voter) {
@@ -42,12 +69,33 @@ function snapshot(room, voter) {
   const out = {
     code, step, revision, n: all.length, mine: voter?.[step] ?? null,
     counts: {A: 0, B: 0}, polls: {0: {white: 0, blue: 0}, 12: {white: 0, blue: 0}},
-    switched: 0, paired: 0, results, scores: {A: 0, B: 0}
+    switched: 0, paired: 0, results, scores: {A: 0, B: 0, P: 0}
   };
-  if (voter) out.team = voter.team;
+  if (voter) {
+    out.team = voter.team;
+    out.me = publicRider(voter);
+    out.canName = canName(room);
+  }
+  if (!room.story || !voter) {
+    if (needsRoster(room)) out.roster = all.map(publicRider);
+    if (step === 3) {
+      if (room.awards) out.awards = room.awards;
+      if (voter) out.myPicks = voter.picks || null;
+      else out.nominationCount = all.filter(p => p.picks?.some(Boolean)).length;
+    }
+    if (step === 9) {
+      out.deal = dealFor(room);
+      if (out.deal.phase === 'talk') out.now = Date.now();
+      if (voter) out.myDirector = voter.director || null;
+      else {
+        out.directorCounts = {A: 0, B: 0};
+        for (const p of all) if (p.director) out.directorCounts[p.team]++;
+      }
+    }
+  }
   // The host controls the interlude. Leave the race and each ballot in place.
   if (room.story) out.story = room.story;
-  for (const p of all) {
+  for (const p of (voter ? [voter] : all)) {
     if (p[step]) out.counts[p.team]++;
     for (const i of polls) if (p[i] && (!voter || i < step)) out.polls[i][p[i]]++;
     if ((!voter || step > 12) && p[0] && p[12]) {
@@ -58,70 +106,125 @@ function snapshot(room, voter) {
   for (const result of Object.values(results)) {
     out.scores.A += result.a;
     out.scores.B += result.b;
+    out.scores.P += result.p || 0;
   }
   return out;
 }
 
 function validate(q) {
-  if (!['create', 'join', 'sync', 'set', 'vote', 'reveal', 'story', 'end'].includes(q?.action)) fail(400, 'Unknown action.');
+  if (!['create', 'sync', ...hostActions, ...riderActions].includes(q?.action)) fail(400, 'Unknown action.');
   if (q.action === 'create') return;
   if (typeof q.code !== 'string' || !/^[A-Z]{6}$/.test(q.code)) fail(400, 'Enter a six-letter room code.');
-  if (['set', 'reveal', 'story', 'end'].includes(q.action) || (q.action === 'sync' && q.host)) {
+  if (!byRider(q)) {
     if (typeof q.host !== 'string' || !/^[0-9a-f]{64}$/.test(q.host)) fail(403, 'Host access required.');
   } else if (typeof q.player !== 'string' || !/^[0-9a-f]{32}$/.test(q.player)) {
     fail(403, 'Join the room first.');
   }
   if (['set', 'vote'].includes(q.action) && !validStep(q.step)) fail(400, 'Invalid slide.');
+  if (q.action === 'name') {
+    if (typeof q.name !== 'string' || /[\p{C}\p{Zl}\p{Zp}]/u.test(q.name)) fail(400, 'Use a nickname without control characters.');
+    const name = asName(q.name);
+    if (!name || [...name].length > 18 || /^rider *[0-9]+$/i.test(name)) fail(400, 'Use 1–18 characters. Rider numbers are reserved.');
+  }
+  if (q.action === 'nominate' && (!Array.isArray(q.picks) || q.picks.length !== 4 || q.picks.some(id=>id !== null && !validId(id)))) {
+    fail(400, 'Choose a rider or leave a role blank.');
+  }
+  if (q.action === 'elect' && !validId(q.id)) fail(400, 'Choose a rider.');
+  if (q.action === 'pledge' && !['A','B'].every(t=>[...moves,'none'].includes(q.promises?.[t]))) fail(400, 'Record both teams’ promises.');
   if (q.action === 'story') {
     if (q.slide !== null && (!Number.isInteger(q.slide) || q.slide < 0 || q.slide > 12)) fail(400, 'Invalid page.');
     if (q.route != null && !['A','B'].includes(q.route)) fail(400, 'Invalid route.');
   }
 }
 
-// All per-room state is private. Only hashed, room-scoped player keys go into temporary storage.
-function change(room, q) {
-  let voter;
+// Never publish any rider’s ballot, credentials or internal cache keys.
+function updateRider(room, q, voter) {
   const {action, step, choice} = q;
-  if (action === 'join' || action === 'vote' || (action === 'sync' && !q.host)) {
-    const key = digest(room.code + q.player);
-    voter = room.players[key];
-    if (!voter) fail(403, 'Join the room first.');
-    if (action === 'vote') {
-      if (room.story || step !== room.step || room.results[step]) fail(409, 'Voting closed.');
-      const options = polls.includes(step) ? ['blue','white'] : rounds.includes(step) ? moves : [];
-      if (!options.includes(choice)) fail(400, 'Invalid choice.');
-      if (voter[step] !== choice) {
-        voter[step] = choice;
-        room.revision++;
-      }
+  if (action === 'join' || action === 'sync') return;
+  if (room.story) fail(409, 'Voting paused.');
+  const all = Object.values(room.players);
+  if (action === 'name') {
+    if (!canName(room)) fail(409, 'Nicknames are locked.');
+    const name = asName(q.name);
+    if (all.some(p => p.id !== voter.id && p.name && canonical(p.name) === canonical(name))) {
+      fail(409, 'That nickname is taken. Try another.');
     }
-  } else {
-    if (room.owner !== digest(q.host)) fail(403, 'Host access required.');
-    if (action === 'story') {
-      const route = q.route ?? null;
-      if (q.slide === null) {
-        if (room.story) { delete room.story; room.revision++; }
-      } else if (room.story?.slide !== q.slide || room.story.route !== route) {
-        room.story = {slide: q.slide, route};
-        room.revision++;
-      }
-    }
-    if (room.story && ['set','reveal'].includes(action)) fail(409, 'Return to the race first.');
-    if (action === 'set' && step !== room.step) {
-      room.step = step;
-      room.revision++;
-    }
-    if (action === 'reveal') {
-      if (!rounds.includes(room.step) || (step !== undefined && step !== room.step)) fail(409, 'Round is not open.');
-      if (!room.results[room.step]) {
-        room.results[room.step] = score(room, q.manual);
-        room.revision++;
-      }
-    }
+    voter.name = name;
+  } else if (action === 'nominate') {
+    if (room.step !== 3 || room.awards) fail(409, 'Nominations are closed.');
+    if (q.picks.some(id=>id !== null && !all.some(p=>p.id === id))) fail(400, 'Choose riders from this room.');
+    voter.picks = q.picks;
+  } else if (action === 'elect') {
+    if (room.step !== 9 || dealFor(room).phase !== 'elect') fail(409, 'Director voting is closed.');
+    if (!all.some(p=>p.id === q.id && p.team === voter.team)) fail(400, 'Choose a director from your team.');
+    voter.director = q.id;
+  } else if (action === 'vote') {
+    if (step !== room.step || room.results[step] || (step === 9 && dealFor(room).phase !== 'vote')) fail(409, 'Voting closed.');
+    const options = polls.includes(step) ? ['blue','white'] : rounds.includes(step) ? moves : [];
+    if (!options.includes(choice)) fail(400, 'Invalid choice.');
+    voter[step] = choice;
   }
-  return snapshot(room, voter);
 }
 
+function change(room, q) {
+  const {action, step} = q;
+  if (room.story && action !== 'story' && action !== 'sync') fail(409, 'Return to the race first.');
+  if (action === 'story') {
+    const route = q.route ?? null;
+    if (q.slide === null) {
+      if (room.story) {
+        if (room.remaining != null && room.deal?.phase === 'talk') room.deal.until = Date.now() + room.remaining;
+        delete room.remaining;
+        delete room.story;
+        room.revision++;
+      }
+    } else if (room.story?.slide !== q.slide || room.story.route !== route) {
+      if (!room.story && room.step === 9 && room.deal?.phase === 'talk') {
+        room.remaining = Math.max(0,room.deal.until-Date.now());
+      }
+      room.story = {slide: q.slide, route};
+      room.revision++;
+    }
+  }
+  if (action === 'set' && step !== room.step) {
+    room.step = step;
+    room.revision++;
+  }
+  if (action === 'awards') {
+    if (room.step !== 3) fail(409, 'Nominations are closed.');
+    if (!room.awards) {
+      room.awards = [0,1,2,3].map(i => winner(room, i));
+      room.revision++;
+    }
+  }
+  if (action === 'talk') {
+    if (room.step !== 9 || dealFor(room).phase === 'vote') fail(409, 'Director voting is closed.');
+    if (dealFor(room).phase === 'elect') {
+      room.deal = {
+        phase: 'talk', until: Date.now()+30000,
+        directors: {A: winner(room,null,'A'), B: winner(room,null,'B')}
+      };
+      room.revision++;
+    }
+  }
+  if (action === 'pledge') {
+    if (room.step !== 9 || room.deal?.phase !== 'talk') fail(409, 'Start negotiations first.');
+    room.deal = {
+      phase: 'vote', directors: room.deal.directors,
+      promises: {A:q.promises.A, B:q.promises.B}
+    };
+    room.revision++;
+  }
+  if (action === 'reveal') {
+    if (!rounds.includes(room.step) || (step !== undefined && step !== room.step)) fail(409, 'Round is not open.');
+    if (room.step === 9 && dealFor(room).phase !== 'vote') fail(409, 'Open the final vote first.');
+    if (!room.results[room.step]) {
+      room.results[room.step] = score(room, q.manual);
+      room.revision++;
+    }
+  }
+  return snapshot(room);
+}
 
 const lifetime = 8 * 3600;
 const seats = 24;
@@ -153,8 +256,9 @@ async function dispatch(q) {
   const seat=(i)=>base+i;
   const allSeats=()=>Promise.all(Array.from({length:seats},(_,i)=>read(seat(i))));
   const order=rows=>rows.filter(Boolean).sort((a,b)=>a.at-b.at||a.key.localeCompare(b.key));
-  const allPlayers=rows=>Object.fromEntries(order(rows).map((p,i)=>[p.key,{...p,team:i%2?'B':'A'}]));
-  if(q.action==='join'||q.action==='vote'||(q.action==='sync'&&!q.host)){
+  // Public numbers come from seat slots, never from the guest credential.
+  const allPlayers=rows=>Object.fromEntries(order(rows.map((p,i)=>p && {...p,id:i+1})).map((p,i)=>[p.key,{...p,team:i%2?'B':'A'}]));
+  if(byRider(q)){
     const key=digest(code+q.player), pointer=meta.owner+'/seat/'+key;
     let loc=await read(pointer), record=loc?await read(seat(loc.i)):null;
     if(record?.key!==key){
@@ -180,23 +284,35 @@ async function dispatch(q) {
       }
       if(!loc||record?.key!==key)fail(503,'Please retry joining.');
     }
-    // Alternate by arrival. During the first few seconds recheck ordering
-    // for simultaneous scans, then the player's own record is sufficient.
-    if(!record.team||now-record.at<7000||q.action==='vote') {
-      const roster=allPlayers(await allSeats());
-      const assigned=roster[key]?.team;
-      if(!assigned)fail(403,'Join the room again.');
-      if(assigned!==record.team){record.team=assigned;await write(seat(loc.i),record,ttl);}
-    }
-    const room={...meta,players:{[key]:record}};
-    const revision=room.revision;
-    const out=change(room,q);
-    if(q.action==='vote'&&room.revision!==revision){
+    // Most reads only need one seat. The two election screens also need the
+    // public roster, and all writes recheck the current team and room phase.
+    const writing = q.action !== 'join' && q.action !== 'sync';
+    const full = writing || !record.team || now-record.at<7000 || (!meta.story && needsRoster(meta));
+    const players = full ? allPlayers(await allSeats()) : {[key]:{...record,id:loc.i+1}};
+    const voter = players[key];
+    if (!voter) fail(403,'Join the room again.');
+    const room={...meta, players};
+    updateRider(room,q,voter);
+    if (writing || voter.team !== record.team) {
       const cur=await read(code);
-      if(cur?.owner!==meta.owner||cur.story||cur.step!==q.step||cur.results[q.step])fail(409,'Voting closed.');
-      await write(seat(loc.i),record,ttl);
+      if(cur?.owner!==meta.owner) fail(404,'Room closed.');
+      if(writing && cur.revision!==meta.revision) fail(409,'The room changed. Please try again.');
+      // A late join during a slide advance is not a rejected vote.
+      if(!writing) Object.assign(room,cur,{story:cur.story});
+      const {id,...ballot}=voter;
+      await write(seat(loc.i),ballot,ttl);
+      if (q.action==='name') {
+        // Break a simultaneous claim deterministically. Do not overwrite the
+        // other rider’s ballot or leave two identical names in the room.
+        const rows=await allSeats();
+        if(rows.some((p,i)=>i<loc.i && p?.name && canonical(p.name)===canonical(voter.name))){
+          await write(seat(loc.i),record,ttl);
+          fail(409,'That nickname is taken. Try another.');
+        }
+      }
     }
-    if(meta.summary&&meta.step>=13)Object.assign(out,meta.summary);
+    const out=snapshot(room,voter);
+    if(room.summary&&room.step>=13)Object.assign(out,room.summary);
     return out;
   }
   if(meta.owner!==digest(q.host))fail(403,'Host access required.');

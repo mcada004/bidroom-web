@@ -367,3 +367,75 @@ dialog.donner{inset:0;position:fixed;margin:0;padding:0;border:0;max-width:none;
  .host #app .controls .counter{font-size:11px}
 }
 .joinpanel [data-act="copy"]{overflow-wrap:anywhere;max-width:100%}
+
+/* Party game. All three racers stay visible from the brief through the result. */
+.host .score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-radius:4px;overflow:hidden}
+.host .score .team{min-width:0;gap:1.2em;justify-content:space-between;padding:.54em .75em}
+.host .score .team b{font-variant-numeric:tabular-nums}
+.host .score .pogiteam{color:var(--ink);background:#fff;position:relative;box-shadow:inset 0 0 0 1px #101115}
+.host .score .pogiteam::after{content:'';position:absolute;bottom:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#1844dc 20%,#db3221 20% 40%,#101115 40% 60%,#f1b800 60% 80%,#008552 80%)}
+.host .round .score{min-width:min(34vw,580px)}
+.host .final .score{width:100%;max-width:22em}
+.host .final .outro{font-size:max(18px,.93em)}
+.host .castinfo,.host .deal-heading{width:100%;display:flex;gap:1em;justify-content:space-between;align-items:center}
+.host .castinfo p{font-size:max(.83em,17px);max-width:unset}
+.host .casting .cast{row-gap:1.7vh}
+.host .casting .cast>div{padding:.65em 0 .36em;gap:.4em;min-width:0}
+.host .casting .cast span{font-size:max(16px,.76em)}
+.host .casting .cast b{font-size:1.4em}
+.host .awarded{background:var(--sun)}
+.host .awarded .flag,.host .awarded .cast b{color:var(--ink)}
+.host .awarded .cast b{font-size:1.02em}
+.host .awarded .cast span{order:2}
+.host .award-name{font:italic 850 1.7em/1 var(--display);color:var(--blue);overflow-wrap:anywhere}
+.host .casting input,.host .negotiation input{font:600 max(16px,.75em)/1.2 var(--sans);background:#fff;color:#101115;border:2px solid #101115;border-radius:5px;padding:.66em .75em;width:100%;min-width:0}
+.host .casting input:focus,.host .negotiation input:focus{outline:3px solid #fb622d;outline-offset:2px}
+.host .casting h1,.host .game-round h1,.host .negotiation h1{font-size:clamp(45px,min(6.6vw,10.2vh),148px)}
+.host .negotiation,.host .game-round{gap:clamp(14px,2.9vh,34px)}
+.host .round .block{min-width:0;gap:clamp(10px,1.4vh,30px);padding:1em}
+.host .negotiation .move{font-size:1.5em}
+.host .negotiation .teamname,.host .game-round .teamname{font-size:1.16em}
+.host .negotiation .director{font:italic 800 1.32em/1.1 var(--display);overflow-wrap:anywhere}
+.host .pledge{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.34em 1em;font-size:max(16px,.73em);padding-bottom:.6em;border-bottom:1px solid currentColor}
+.host .pledge strong{overflow-wrap:anywhere}
+.host .pledge b{text-transform:uppercase;font-size:.9em}
+.host #app .promises{gap:.4em}
+.host #app .promises button{padding:.74em .36em;min-height:44px;font-size:clamp(16px,1.4vw,28px);line-height:1.07}
+.host #app .blueteam .picks button.picked{background:white;color:var(--blue);border-color:white}
+.host #deal-time{font:850 clamp(32px,4.8vw,96px)/1 var(--display);background:var(--ink);color:var(--sun);min-width:2.55em;text-align:center;padding:.18em .28em;font-variant-numeric:tabular-nums;transform:skew(-7deg)}
+.host .cue{border-left:5px solid var(--sun);padding:.25em 0 .25em 1em}
+.host .cue b{display:block;font-size:1rem;color:var(--blue);margin-bottom:.4em}
+.host .cue button{text-align:left;font:italic 600 clamp(17px,1.4vw,24px)/1.38 var(--sans);padding:0;color:var(--ink);text-decoration:underline;text-decoration-color:#10111560;text-underline-offset:.15em}
+@media(max-aspect-ratio:11/10),(max-width:760px) and (orientation:portrait){
+ .host .round,.host .casting{padding:clamp(18px,4.9vw,44px) 5vw}
+ .host .round .teamstage{display:grid;grid-template-columns:minmax(0,1fr);gap:.65em}
+ .host .round .score{width:100%}
+ .host .score .team{gap:.46em;padding:.6em .72em}
+ .host .castinfo{gap:.55em}
+ .host .casting .cast{row-gap:.4em}
+ .host .round .block{padding:.86em .9em;gap:.55em}
+ .host .game-round .move{font-size:1.64em}
+ .host #app .promises button{padding:.58em .15em;font-size:clamp(14px,3.5vw,18px)}
+ .host .casting h1,.host .game-round h1,.host .negotiation h1{font-size:clamp(38px,10.4vw,85px)}
+ .host .deal-heading{gap:.6em}
+ .host #deal-time{font-size:clamp(26px,7.6vw,56px)}
+ .host .round .endline p{font-size:16px}
+ .host .round .endline:not(:has(.clock)) p{flex:1}
+ .host .round .endline .textlink{padding:.5em 0}
+ .host .pledge{font-size:15px}
+ .host .negotiation .director{font-size:1.2em}
+ .host #app button.go{padding:.82em .6em}
+ .host .stage{min-width:0}
+ .host .stage>div{min-width:0;max-width:100%}
+}
+@media(max-width:430px){
+ .host #app .controls .tool[aria-label="Fullscreen (F)"]{display:none}
+ .host #app .controls .tool{min-width:34px;min-height:41px}
+ .host #app .controls .go{min-height:43px}
+ .host #app .controls .back{min-height:43px}
+ .host .round .score .team{font-size:1.06em}
+}
+@media(max-width:355px){
+ .host .controls .counter{display:none}
+ .host #app .promises button{font-size:14px}
+}
