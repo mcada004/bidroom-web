@@ -65,7 +65,8 @@ export function remoteStage({state:s,btn,icon,clips,titles,teamLine,connected,ph
  if(clipList[i]){
   if(s.film){
    const f=s.film, c=clips[f.index];
-   media=`<section class="rc-film"><b>Main screen · ${c.title}</b><p>${c.caption}</p><div class="rc-actions">
+   media=`<section class="rc-film"><b>Main screen · ${c.title}</b><p>${c.caption}</p>
+    ${f.mode==='caption'?'':`<small>If playback stalls, tap Tell the story to show the text on the computer.</small>`}<div class="rc-actions">
     ${f.mode==='caption'?'':f.mode==='pause'?btn('Resume','resumeFilm'):btn('Pause','pauseFilm')}
     ${btn('Replay','replayFilm')}${f.mode!=='caption'?btn('Tell the story','captionFilm'):''}</div></section>`;
   }else media='<div class="rc-actions">'+clipList[i].map(j=>btn(icon('play')+clips[j].title+' · '+(clips[j].end-clips[j].start)+'s','clip'+j,'black')).join('')+'</div>';
@@ -81,7 +82,7 @@ export function remoteStage({state:s,btn,icon,clips,titles,teamLine,connected,ph
     ${round||i===14?scoreStrip():''}
     <div class="rc-script">“${line}”</div>
     <p class="rc-tip">${cue}</p>
-    ${i===0&&!s.screenOnline?'<p class="rc-connect">On the computer, choose <b>Main screen</b> and enter <b>'+s.code+'</b> to see the slides and clips.</p>':''}
+    ${i===0?'<p class="rc-connect" id="pair-hint" '+(s.screenOnline?'hidden':'')+'>On the computer, choose <b>Main screen</b> and enter <b>'+s.code+'</b> to see the slides and clips.</p>':''}
     ${media}${action}
     ${phase==='talk'?jump:''}
   </section>

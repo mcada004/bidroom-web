@@ -314,6 +314,7 @@ function patch(){
  txt('team-count',teamLine());txt('pair-teams',teamLine());
  if(isRemote){
   txt('screen-pair',connected());txt('connection',connected());
+  if($('pair-hint'))$('pair-hint').hidden=!!state.screenOnline;
   const count=state.polls[state.step];
   if(count)txt('poll-total',count.white+count.blue+' of '+state.n+' picks');
   if($('connection'))$('connection').className=state.screenOnline?'online':'';
