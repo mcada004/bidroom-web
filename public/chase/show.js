@@ -47,7 +47,7 @@ function home(){
  <header class="mast"><span class="mark">${bike} BIDROOM <i></i> RACE NIGHT</span>${btn(icon('qr')+' Join with a code','join','join')}</header>
  <section class="hero"><div class="edition"><i class="checks"></i> NEW YEAR’S EVE &nbsp; 2026 / 27</div>
  <h1>The <br>Chase</h1>
- <p>A cycling game about trust, betrayal<br class="wide"> and one very fast Slovenian.</p>
+ <p>A cycling game about teamwork,<br class="wide"> timing and trust.</p>
  <div class="launch">${resume?btn('Resume '+(old.live?'room '+old.state.code:'show'),'resume','black'):btn(icon('group')+' Host a room','host','black')}${resume?btn('Start fresh','fresh','line'):btn(icon('tv')+' One screen','local','line')}</div>
  <div class="meta"><span>${icon('clock')} 10–12 min</span><span>${icon('group')} 2 teams</span>${btn('How to play','help','guide')}${btn('Video check','test','guide')}</div>
  </section><div class="stamp">MILANO <i></i> SANREMO</div></div><div role="status" id="toast"></div>`;
@@ -117,11 +117,11 @@ const rules=`<div class="rules"><div><b>Both chase</b><span>Coin flip. Winner ge
 function body(i){
  switch(i){
  case 0:case 12:return poll(i);
- case 1:return split('THE CHASE  /  NEW YEAR’S EVE','Why give a shit<br>about cycling?',`<p>Give me ten minutes. You’ll be yelling at a Slovenian man on a bike.</p>`,'alps','intro');
+ case 1:return split('THE CHASE  /  NEW YEAR’S EVE','Would you<br>help a rival?',`<p>One rider is getting away. The only people who can help you catch him also want to beat you.</p>`,'alps','intro');
  case 2:return `<div class="lesson"><div class="flag">DRAFTING</div><h1>Who’s doing the work?</h1><div class="wind">
  <div class="cutAir"><strong>Front rider</strong>${bike}<b>Takes the wind</b></div><div class="shelter"><strong>Second rider</strong>${bike}<b>Saves energy</b></div></div><p>Take turns at the front and you both get a break. But only one of you can win.</p></div>`;
  case 3:return `<div class="roles"><div class="flag">CAST YOUR FRIENDS</div><h1>The group project</h1><div class="cast">${[['Leader','Gets the glory.'],['Domestique','Brings the bottles. Takes the wind.'],['Sprinter','Shows up for the last 15 seconds.'],['Team director','Yells advice from a car.']].map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('')}</div><p>Who in this room gets each job?</p></div>`;
- case 4:return split('OUR COLLECTIVE NEMESIS','Tadej<br>Pogačar','<p>Slovenia. Age 28.<br>Professional inconvenience.</p><div class="medals">In 2024 he won the Giro d’Italia, the Tour de France and the world road title.</div>','pogi','yellow');
+ case 4:return split('THE RIDER TO CATCH  /  ZÜRICH 2024','Tadej<br>Pogačar','<p>He’s already won the Giro d’Italia and the Tour de France this season.</p><div class="medals">Now you’re racing him for the world title. How much of a head start would you give him?</div>','pogi','yellow');
  case 5:return split('ZÜRICH  /  170 MILES','When would<br>you attack?','<p>With 1, 5, 15 or 62 miles left?</p><p class="small">Watch the rider in green.</p><div class="films">'+film(1,'First move')+film(2,'Solo move')+'</div>','alps','attack');
  case 6:return `<div class="brief"><div class="flag">16 KM LEFT &nbsp; / &nbsp; ABOUT 40 SECONDS BACK</div><h1>Seven against one</h1><div class="briefrow"><div><p>Split into Gold and Blue. Do you chase Tadej or let the other team do the work?</p>${film(3,'See the chase')}</div><div>${rules}<small>Three rounds. Double points in the last one.</small></div></div></div>`;
  case 7:case 8:case 9:return round(i);

@@ -5,14 +5,14 @@ const teams = { A: 'Gold', B: 'Blue' };
 const moves = { chase: 'Chase', sit: 'Sit back', white: 'White', blue: 'Blue' };
 const validCode = /^[A-HJ-NP-Z]{6}$/;
 const race = {
-  1: ['New Year’s Eve', 'The Chase', 'One very fast Slovenian is getting away. Can you catch him without handing the win to your friends?', 'alps'],
+  1: ['New Year’s Eve', 'The Chase', 'One rider is getting away. Can you catch him without handing the win to your friends?', 'alps'],
   2: ['Drafting', 'Who’s doing the work?', 'The rider in front takes the wind. The one tucked in behind saves energy for the sprint. You could take turns, but only one of you can win.', 'finish'],
   3: ['Cast your friends', 'The group project', 'Who in this room gets each job?'],
-  4: ['Meet your rival', 'Tadej Pogačar', 'In 2024 he won the Giro d’Italia and the Tour de France. Now you’re chasing him at the world championships in Zürich.', 'pogi'],
-  5: ['Zürich 2024 · 170 miles', 'Too soon?', 'Pogačar attacks with 62 miles left. He catches a group up the road, then drops his last companion with 32 miles still to go. Would you follow?', 'alps'],
-  6: ['Zürich 2024 · 16 km left', 'Seven against one', 'Seven riders trail Pogačar by 40 seconds. Do you chase or let the other team take the wind?'],
+  4: ['The rider to catch · Slovenia, 2024', 'Tadej Pogačar', 'He’s already won the Giro d’Italia and the Tour de France this season. Now you’re racing him for the world title in Zürich. How much of a head start would you give him?', 'pogi'],
+  5: ['Zürich 2024 · 170 miles', 'Too soon?', 'You’re riding for a world title. When would you make your move? With 1, 5, 15 or 62 miles left?', 'alps'],
+  6: ['Zürich 2024 · 16 km left', 'Seven against one', 'Pogačar attacked with 62 miles left and went solo with 32 to go. Now seven riders trail him by 40 seconds. Do you chase or let the other team take the wind?'],
   10: ['Zürich 2024', 'Did they catch him?', 'Four kilometers later, the gap is still 40 seconds. The chasers are watching each other. Who’s willing to take the next turn?', 'alps'],
-  11: ['Milan–San Remo 2026', '32 km to go', 'Pogačar won in Zürich by 34 seconds. Now he’s crashed in Italy. His teammates bring him back and he attacks. Only Tom Pidcock and Mathieu van der Poel can stay with him.', 'pogi'],
+  11: ['Milan–San Remo 2026', '32 km to go', 'Pogačar won the world title in Zürich by 34 seconds. Now he’s crashed in Italy. His teammates help him catch up. Would you rest or attack?', 'pogi'],
   13: ['Milan–San Remo · Picks locked', 'The final sprint', 'White opens the sprint. Blue pulls alongside. For a second, they look dead even.', 'finish'],
 };
 const details = {
@@ -105,7 +105,7 @@ function panel(s) {
   const choices = round ? ['chase','sit'] : ['white','blue'];
   const intro = round
     ? title('Round '+(step-6)+' of 3', ...rounds[step-7])
-    : title(step===0?'Opening vote':'Final vote',step===0?'Who wins?':'Still sure?',step===0?'White leads out of the last bend. Blue is right on his wheel. Who crosses the line first?':'Pogačar drops Van der Poel on the last climb. Pidcock hangs on. Keep your pick or switch sides.') + picture('finish');
+    : title(step===0?'Opening vote':'Final vote',step===0?'Who wins?':'Still sure?',step===0?'White leads out of the last bend. Blue is right on his wheel. Who crosses the line first?':'Pogačar attacks right away. Only Pidcock can stay with him over the last climb. Keep your pick or switch sides.') + picture('finish');
   const descriptions = round ? ['Take the wind','Save your legs'] : (step===12?['Pogačar','Pidcock']:['','']);
   return intro + '<div class="ph-votes">' + choices.map((c,i)=>
     '<button type="button" class="ph-choice ph-'+c+'" data-vote="'+c+'" aria-pressed="'+(s.mine===c)+'">'+

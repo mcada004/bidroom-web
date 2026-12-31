@@ -1,5 +1,7 @@
 // Illustrations are historical works. The captions and per-scene credits identify their subjects.
 const sources = {
+ reed: ['Virginia Reed’s recollection of the cabin roof, Donner Party Diary, January 8', 'https://www.donnerpartydiary.com/jan47.html'],
+ straps: ['Heinrich Lienhard’s secondhand account, Donner Summit Historical Society, November 2014, p. 14', 'https://www.donnersummithistoricalsociety.org/PDFs/newsletters/news14/november14.pdf#page=14'],
  william: ['C. F. McGlashan, History of the Donner Party, William Breen’s birth in 1848', 'https://www.cyberlibrary.org/en/books/history-of-the-donner-party-a-tragedy-of-the-sierra-6077/chapters/46/'],
  brown: ['Daniel James Brown, The Indifferent Stars Above', 'https://www.danieljamesbrown.com/books/indifferent-stars/'],
  family: ['Sierra State Parks Foundation, Sarah’s departure and family', 'https://shop.sierrastateparks.org/products/the_indifferent_stars_above'],
@@ -50,10 +52,10 @@ export const story = [
   refs:['route','joined','park']
  },
  {
-  when:'Truckee Lake, late October 1846',title:'Three miles short',design:'split',art:'camp',
-  body:'Patrick Breen wrote that his group came within three miles of the summit before snow hid the trail.<p>Families made camp at what we now call Donner Lake and at nearby Alder Creek.</p>',
-  say:'Three miles. That’s less than a 5K. You could be that close and still have to turn the whole family around. They tried again. Families eventually resorted to boiling animal hides for food. Sarah’s mother and her younger children were at the lake.',
-  refs:['breen','park','pbs','graves']
+  when:'Truckee Lake, winter of 1846–47',title:'Three miles short',design:'split',art:'camp',
+  body:'Snow stopped Patrick Breen’s group three miles from the summit.<p>As food ran out, families boiled strips of oxhide from their cabin roofs. One account says they even boiled and ate <strong>leather harness straps.</strong></p>',
+  say:'Three miles. That’s less than a 5K. The families made camp at what we now call Donner Lake and at nearby Alder Creek. Sarah’s mother and younger siblings stayed at the lake. Virginia Reed was thirteen. She remembered her family taking down the very hides that kept the snow out. Once boiled, she said, they were “a pot of glue.”',
+  refs:['reed','straps','breen','park','pbs','graves'],detail:'Virginia Reed gave a firsthand account of the boiled oxhides. Heinrich Lienhard heard the account about leather harness straps at Sutter’s Fort.'
  },
  {
   when:'Mid-December 1846',title:'The Forlorn Hope',design:'split portrait',art:'mary',caption:'Mary Ann Graves, Sarah’s sister',
