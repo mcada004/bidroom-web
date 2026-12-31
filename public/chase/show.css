@@ -158,7 +158,7 @@ body{margin:0;background:var(--ink);color:var(--ink);font:1rem/1.35 var(--sans)}
  .host .hero h1{font-size:min(23vw,17svh);margin:.15em 0 .18em;line-height:.85}
  .hero h1 br{display:none}
  .hero h1 br:after{content:' '}
- .wide{display:none}
+ .hero br.wide{display:none}
  .host .hero p{font-size:clamp(19px,3.6vw,30px)}
  .launch,.meta,.films,.actions{gap:10px}
  .launch{margin-top:2.7vh}
@@ -215,28 +215,6 @@ body{margin:0;background:var(--ink);color:var(--ink);font:1rem/1.35 var(--sans)}
  .intro .alps{background-position:60% center}
 }
 @media(max-width:540px){.meta{row-gap:14px;column-gap:16px}.meta span,.host #app .meta .guide{font-size:14px}}
-
-.host #app .hero button.dq-launch{margin-top:clamp(15px,3vh,40px);border-radius:0;border-top:1px solid #10111566;padding:1.05em 0 .2em;gap:.8em;line-height:1.2;font-size:clamp(14px,1.17vw,26px);flex-wrap:wrap;justify-content:flex-start;text-align:left}
-.host #app button.dq-launch em{font:800 1.2em/.95 var(--display);text-transform:uppercase;letter-spacing:.018em}
-.host #app button.dq-launch small{font:500 .92em/1 var(--sans)}
-.host #app button.dq-final{color:var(--sun);text-decoration:underline;text-underline-offset:.2em;font-size:clamp(14px,1.2vw,27px);padding:.56em}
-.sheet .sheetbody .dq-menu{background:var(--navy,#11272f);color:#fffdf5;justify-content:space-between;padding:1em 1.1em;width:100%}
-.sheet .dq-menu b{color:var(--sun)}
-@media(min-aspect-ratio:11/10){
- .splash .hero{padding-top:clamp(86px,12vh,155px);padding-bottom:4.5vh}
- .host .splash .hero h1{font-size:clamp(84px,min(14vw,20.4vh),370px)}
- .splash .launch{margin-top:3.1vh}
- .splash .meta{margin-top:2.5vh}
-}
-@media(max-aspect-ratio:11/10){
- .host #app .hero button.dq-launch{margin-top:2.4vh}
- .host #app .controls button.dq-final{font-size:13px;padding:.5em .25em}
-}
-@media(max-width:520px){
- .host #app button.dq-launch small{display:none}
- .host #app .controls:has(.dq-final){gap:.4vw}
- .host #app .controls:has(.dq-final) .counter{display:none}
-}
 
 /* The side story lives above the running game and has its own controls. */
 html:has(dialog.donner[open]){overflow:hidden}
@@ -366,31 +344,6 @@ dialog.donner{inset:0;position:fixed;margin:0;padding:0;border:0;max-width:none;
 }
 @media(max-width:360px){.donner .dq-head b{font-size:16px}.donner .dq-head button,.donner .dq-foot button{font-size:12px;padding:.65em .52em}}
 
-/* Host controls for touch, keyboard and small screens. */
-.host #app .hero button.dq-launch{display:inline-flex;align-items:center;border:1.5px solid #101115;border-radius:6px;gap:.65em;padding:.74em .96em;min-height:44px;line-height:1.2;flex-wrap:wrap;max-width:100%;background:transparent}
-.host #app .hero button.dq-launch:hover{background:#1011150d}
-.host #app .hero button.dq-launch em{font:800 1.2em/1 var(--display);white-space:nowrap}
-.host #app .hero button.dq-launch small{font:500 .9em/1 var(--sans)}
-.host #app button.dq-launch kbd,.host #app button.dq-final kbd{font:700 .88em/1 var(--sans);display:inline-block;border:1.4px solid currentColor;border-bottom-width:2px;border-radius:4px;padding:.27em .41em}
-.host #app .controls button.dq-final,.film button.dq-reel{color:var(--sun);text-decoration:none;white-space:nowrap;min-height:38px;gap:.6em;font:700 clamp(14px,1.1vw,24px)/1.15 var(--sans);padding:.55em .65em}
-.host #app .controls button.dq-final:hover,.film button.dq-reel:hover{background:#ffffff18}
-.sheet button.dq-guide{background:var(--ink);color:var(--sun);padding:.9em 1.1em;align-self:flex-start}
-@media(max-width:850px),(pointer:coarse){
- .host #app button.dq-final kbd,.host #app button.dq-launch kbd{display:none}
-}
-@media(max-width:620px){
- .host #app .controls .counter,.host #app .controls .track{display:none}
- .host #app .controls button.dq-final{font-size:13px;padding:.6em .24em}
- .host #app .controls{gap:.3vw;justify-content:space-between}
- .host #app .controls button.tool,.host #app .controls button.go,.host #app .controls button.back{padding:.72em .38em;font-size:14px}
- .host #app .hero button.dq-launch{font-size:14px}
-}
-@media(max-width:386px){
- .host #app .controls button[data-act="fullscreen"]{display:none}
- .host #app .controls button.go{font-size:13px;padding-inline:.4em}
- .host #app .hero button.dq-launch{gap:.52em;padding-inline:.65em}
-}
-
 .donner .dq-foot{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .donner .dq-head{padding-top:max(8px,env(safe-area-inset-top))}
 .donner .dq-view,.donner .dq-script{min-height:0}
@@ -400,5 +353,17 @@ dialog.donner{inset:0;position:fixed;margin:0;padding:0;border:0;max-width:none;
  .donner .dq-foot{gap:1vw}
  .donner .dq-foot button{padding:.8em .52em}
  .donner .dq-head b{font-size:clamp(15px,4.7vw,19px)}
- .host #app .hero .dq-launch{padding:.76em .9em}
 }
+
+.host .showhead .brand{min-height:42px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.host .showhead .brand svg{pointer-events:none}
+.donner #dq-live{display:block;font:600 clamp(12px,1vw,19px)/1.2 var(--sans);color:var(--dim);margin-top:3px}
+@media(max-width:380px){
+ .host .showhead .brand{font-size:15px;gap:.4em}
+ .host #app .showhead button.room{gap:.38em;padding:.6em .42em;font-size:13px}
+ .host #app .controls{gap:2px}
+ .host #app .controls .tool{padding:.6em .32em}
+ .host #app .controls .go{padding:.82em .6em}
+ .host #app .controls .counter{font-size:11px}
+}
+.joinpanel [data-act="copy"]{overflow-wrap:anywhere;max-width:100%}

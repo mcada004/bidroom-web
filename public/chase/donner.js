@@ -12,7 +12,7 @@ const sources = {
  hike: ['Bill Oudegeest, Donner Summit Historical Society, History of the Forlorn Hope', 'https://historyexp.org/events/forlorn-hope-2020/read/history-of-the-forlorn-hope'],
  kqed: ['KQED, Endless Winter, including Dahlton Brown of Wilton Rancheria on Luis and Salvador', 'https://www.kqed.org/news/11844011/donner-party-pt-1']
 };
-const art = {
+export const art = {
  pine: ['A figure on a snowbound path between tall pines.', 'Albert Bierstadt, Winter, California, 1872, detail', 'https://www.artheroes.com/en/artwork/Albert-Bierstadt-Winter-California-1872/1053552'],
  wagon: ['Oxen and wagons on the plains in the evening light.', 'Albert Bierstadt, Emigrants Crossing the Plains, or The Oregon Trail, 1869', 'https://commons.wikimedia.org/wiki/File:Emigrants_Crossing_the_Plains,_or_The_Oregon_Trail_(Albert_Bierstadt),_1869.jpg'],
  desert: ['A column of wagons crossing the Great Salt Lake Desert on a later expedition.', 'Crossing the Great Salt Lake Desert, 1859 expedition, National Archives 305637', 'https://commons.wikimedia.org/wiki/File:Crossing_the_Great_Salt_Lake_Desert_From_Simpson%27s_Spring_to_Short_Cut_Pass,_Granite_Mountain_in_the_distance._-_NARA_-_305637.jpg'],
@@ -23,7 +23,7 @@ const art = {
  diary: ['The handwritten cover of the diary of Patrick Breen.', 'Diary of Patrick Breen, cover, Bancroft Library', 'https://patrickbreen.wordpress.com/about-this-diary/'],
  breens: ['Engraved portraits of Patrick and Margaret Breen and their children.', 'The Breen Family, C. F. McGlashan, History of the Donner Party, via SFGATE', 'https://www.sfgate.com/sfhistory/article/What-happened-to-Donner-Party-survivors-16714121.php']
 };
-const story = [
+export const story = [
  {
   when:'Sierra Nevada, 1846–47',title:'The Donner Party',design:'cover',art:'pine',
   body:'Based on <cite>The Indifferent Stars Above</cite><br>by Daniel James Brown',
@@ -108,7 +108,7 @@ const story = [
  }
 ];
 
-const images={
+export const images={
  "pine": "/chase/donner/pine.jpg",
  "wagon": "/chase/donner/wagon.jpg",
  "desert": "/chase/donner/desert.jpg",
@@ -121,11 +121,12 @@ const images={
 };
 
 // This dialog leaves the current race, ballot, media and scoreboard mounted.
-export function openDonner({icon, onExit, readAll=false}) {
+export function openDonner({icon, onExit, readAll=false, initial, onSlide}) {
  const dialog = document.createElement('dialog');
  dialog.className='donner';
  dialog.setAttribute('aria-label','The Donner Party');
- let current=0, mode=readAll?'all':'story', vote='';
+ let current=initial?.slide ?? 0, mode=readAll?'all':'story', vote=initial?.route || '';
+ let shown=-1, picked='';
  const last=story.length-1;
  const button=(action,label,cl='',title='')=>`<button type="button" data-dq="${action}" class="${cl}" ${title?'title="'+title+'"':''}>${label}</button>`;
  const link=([label,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
@@ -155,8 +156,9 @@ export function openDonner({icon, onExit, readAll=false}) {
  }
  function paint() {
   const s=story[current], inStory=mode==='story';
+  const status=onSlide?document.getElementById('dq-live')?.textContent:'';
   const label=current===last?'The Chase':s.design==='vote'?'Reveal route':current===last-1?'Reveal':'Next';
-  dialog.innerHTML=`<header class="dq-bar dq-head"><b>${inStory?'The Chase / Side quest':'Speaker notes'}</b>
+  dialog.innerHTML=`<header class="dq-bar dq-head"><div><b>${inStory?'The Chase / Side quest':'Speaker notes'}</b>${onSlide?'<small id="dq-live" role="status"></small>':''}</div>
    ${button('exit','The Chase '+icon('x'),'','Return to The Chase (Esc)')}</header>
    ${inStory?scene(s):'<section class="dq-script">'+(mode==='all'?story.map(notes).join(''):notes(s,current))+'</section>'}
    <footer class="dq-bar dq-foot">
@@ -165,9 +167,15 @@ export function openDonner({icon, onExit, readAll=false}) {
    ${document.fullscreenEnabled?button('full',icon('full'),'dq-smallhide','Toggle fullscreen (F)'):''}
    ${current>0&&mode!=='all'?button('prev','Back'):''}
    ${mode==='all'?button('notes','Return','dq-step'):button('next',label,'dq-step')}</footer>`;
+  if(status)document.getElementById('dq-live').textContent=status;
   const stage=dialog.querySelector('section');
   stage.tabIndex=-1;stage.style.outline='none';stage.focus({preventScroll:true});
   if(mode==='all'&&current>0) stage.scrollTop=stage.querySelectorAll('article')[current].offsetTop-stage.querySelector('article').offsetTop;
+  // A presenter can read notes privately as the room follows the current slide.
+  if(onSlide && (current!==shown || vote!==picked)){
+   shown=current; picked=vote;
+   onSlide(current,vote||null);
+  }
  }
  function dispatch(a) {
   if(a==='exit')return dialog.close();

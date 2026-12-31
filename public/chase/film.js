@@ -50,7 +50,6 @@ export function playClip({id, start, end, title, caption}, onClose) {
       <span class="film-status" role="status"></span>
       <button type="button" class="film-play">Replay</button>
       <button type="button" class="film-story">Tell the story</button>
-      <button type="button" class="dq-reel" data-act="donner" title="The Donner Party (D)">Side quest</button>
       <a target="_blank" rel="noopener"></a>
     </div>`;
   const get = sel => dialog.querySelector(sel);

@@ -45,6 +45,8 @@ function snapshot(room, voter) {
     switched: 0, paired: 0, results, scores: {A: 0, B: 0}
   };
   if (voter) out.team = voter.team;
+  // The host controls the interlude. Leave the race and each ballot in place.
+  if (room.story) out.story = room.story;
   for (const p of all) {
     if (p[step]) out.counts[p.team]++;
     for (const i of polls) if (p[i] && (!voter || i < step)) out.polls[i][p[i]]++;
@@ -61,15 +63,19 @@ function snapshot(room, voter) {
 }
 
 function validate(q) {
-  if (!['create', 'join', 'sync', 'set', 'vote', 'reveal', 'end'].includes(q?.action)) fail(400, 'Unknown action.');
+  if (!['create', 'join', 'sync', 'set', 'vote', 'reveal', 'story', 'end'].includes(q?.action)) fail(400, 'Unknown action.');
   if (q.action === 'create') return;
   if (typeof q.code !== 'string' || !/^[A-Z]{6}$/.test(q.code)) fail(400, 'Enter a six-letter room code.');
-  if (['set', 'reveal', 'end'].includes(q.action) || (q.action === 'sync' && q.host)) {
+  if (['set', 'reveal', 'story', 'end'].includes(q.action) || (q.action === 'sync' && q.host)) {
     if (typeof q.host !== 'string' || !/^[0-9a-f]{64}$/.test(q.host)) fail(403, 'Host access required.');
   } else if (typeof q.player !== 'string' || !/^[0-9a-f]{32}$/.test(q.player)) {
     fail(403, 'Join the room first.');
   }
   if (['set', 'vote'].includes(q.action) && !validStep(q.step)) fail(400, 'Invalid slide.');
+  if (q.action === 'story') {
+    if (q.slide !== null && (!Number.isInteger(q.slide) || q.slide < 0 || q.slide > 12)) fail(400, 'Invalid page.');
+    if (q.route != null && !['A','B'].includes(q.route)) fail(400, 'Invalid route.');
+  }
 }
 
 // All per-room state is private. Only hashed, room-scoped player keys go into temporary storage.
@@ -81,7 +87,7 @@ function change(room, q) {
     voter = room.players[key];
     if (!voter) fail(403, 'Join the room first.');
     if (action === 'vote') {
-      if (step !== room.step || room.results[step]) fail(409, 'Voting closed.');
+      if (room.story || step !== room.step || room.results[step]) fail(409, 'Voting closed.');
       const options = polls.includes(step) ? ['blue','white'] : rounds.includes(step) ? moves : [];
       if (!options.includes(choice)) fail(400, 'Invalid choice.');
       if (voter[step] !== choice) {
@@ -91,6 +97,16 @@ function change(room, q) {
     }
   } else {
     if (room.owner !== digest(q.host)) fail(403, 'Host access required.');
+    if (action === 'story') {
+      const route = q.route ?? null;
+      if (q.slide === null) {
+        if (room.story) { delete room.story; room.revision++; }
+      } else if (room.story?.slide !== q.slide || room.story.route !== route) {
+        room.story = {slide: q.slide, route};
+        room.revision++;
+      }
+    }
+    if (room.story && ['set','reveal'].includes(action)) fail(409, 'Return to the race first.');
     if (action === 'set' && step !== room.step) {
       room.step = step;
       room.revision++;
@@ -177,7 +193,7 @@ async function dispatch(q) {
     const out=change(room,q);
     if(q.action==='vote'&&room.revision!==revision){
       const cur=await read(code);
-      if(cur?.owner!==meta.owner||cur.step!==q.step||cur.results[q.step])fail(409,'Voting closed.');
+      if(cur?.owner!==meta.owner||cur.story||cur.step!==q.step||cur.results[q.step])fail(409,'Voting closed.');
       await write(seat(loc.i),record,ttl);
     }
     if(meta.summary&&meta.step>=13)Object.assign(out,meta.summary);
@@ -212,7 +228,7 @@ export async function POST(request) {
     return reply(await dispatch(q));
   } catch (error) {
     if (error instanceof RoomError) return reply({error: error.message}, error.status);
-    return reply({error: 'Live voting is unavailable. Try again or play on the TV.'}, 503);
+    return reply({error: 'Live voting is unavailable. Try again or use One screen.'}, 503);
   }
 }
 

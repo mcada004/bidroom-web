@@ -57,6 +57,33 @@ await g('vote',a,{step:0,choice:'white'},409);
 await g('vote',b,{step:7,choice:'white'},400);
 await g('vote',a,{step:7,choice:'chase'});
 await h('reveal',{step:7},409);
+// Only the host can interrupt the race. The interruption never counts as a vote.
+assert.ok(!('story' in (await g('sync',a))));
+await g('story',a,{slide:0},403);
+await h('story',{host:'a'.repeat(64),slide:0},403);
+for (const slide of [-1,13,2.5,'0',undefined]) await h('story',{slide},400);
+await h('story',{slide:3,route:'C'},400);
+const open=await h('story',{slide:0});
+assert.deepEqual(open.story,{slide:0,route:null});
+assert.equal((await h('story',{slide:0})).revision,open.revision);
+await g('vote',a,{step:7,choice:'sit'},409);
+await h('reveal',{step:7,manual:{B:'sit'}},409);
+await h('set',{step:8},409);
+for (const slide of [1,2,3,2,3,4,5,6,7,8,9,10,11,12]) {
+  const route=slide===3?'A':null;
+  await h('story',{slide,route});
+  for(const p of [await g('sync',a),await g('join',b)]){
+    assert.deepEqual(p.story,{slide,route});
+    assert.equal(p.step,7);
+    assert.deepEqual(p.scores,{A:0,B:0});
+    assert.ok(!p.host);
+  }
+}
+await h('story',{slide:null});
+const returned=await g('sync',a);
+assert.ok(!('story' in returned));
+assert.equal(returned.mine,'chase');
+assert.equal(returned.step,7);
 const peek=await g('sync',b);
 assert.deepEqual(peek.counts,{A:0,B:0});
 assert.ok(!JSON.stringify(peek).includes('chase'));
@@ -77,6 +104,11 @@ const r3=await h('reveal',{step:9});
 assert.equal(r3.results[9].a+r3.results[9].b,8);
 assert.equal(r3.scores.A+r3.scores.B,12);
 assert.deepEqual(r3.scores,(await h('reveal',{step:9})).scores);
+await h('story',{slide:4,route:'B'});
+assert.deepEqual((await g('sync',a)).story,{slide:4,route:'B'});
+const after=await h('story',{slide:null});
+assert.deepEqual(after.results,r3.results);
+assert.deepEqual(after.scores,r3.scores);
 await h('set',{step:12});
 await g('vote',a,{step:12,choice:'blue'});
 await g('vote',b,{step:12,choice:'blue'});
@@ -97,5 +129,5 @@ const oldNow=Date.now;
 Date.now=()=>oldNow()+1000*3600*9;
 await req({...another,action:'sync'},410);
 
-console.log('PASS. Access checks, 12 concurrent joins, race-safe reveal, hidden votes, aggregates, scoring, deletion, expiry.');
+console.log('PASS. Access checks, 12 concurrent joins, live story and return, race-safe reveal, hidden votes, aggregates, scoring, deletion, expiry.');
 

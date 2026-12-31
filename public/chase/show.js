@@ -24,19 +24,17 @@ const overlay=(html,cls='')=>{
  const el=document.createElement('dialog');el.className='sheet '+cls;el.innerHTML=`<div class="sheetbody">${btn(icon('x'),'close','x','Close')}${html}</div>`;
  document.body.append(el);el.addEventListener('close',()=>el.remove(),{once:true});el.showModal();el.addEventListener('click',e=>{if(e.target===el)el.close()});return el;
 };
-const panelQR=()=>`<div class="qr">${qr(rejoin())}</div><h2 class="code">${state.code}</h2><p>Scan to join or enter the code at<br><strong>${location.host}/chase</strong></p><p id="joined">${state.n} joined</p>`;
+const panelQR=()=>`<div class="qr">${qr(rejoin())}</div><h2 class="code">${state.code}</h2><p>Share the link below, scan the QR code or enter this code at<br><strong>${location.host}/chase#join</strong></p><p id="joined">${state.n} joined</p>`;
 const help=()=>overlay(`<span class="eyebrow">Host guide · 10–12 min</span><h2>Race night</h2>
-<p><b>Optional side quest</b> &nbsp; Press D or choose Side quest to open The Donner Party. Allow four minutes. Vote by hand and press A or B for the room’s pick. N shows notes on this screen. Esc returns to the race.</p>
-${btn('Open The Donner Party','donner','dq-guide','Open The Donner Party (D)')}
-<p><b>Host a room</b> on the TV for up to 24 phones. Guests scan the QR code and vote on their phones. Two teams form automatically. Each phone counts once per vote.</p>
+<p><b>Host a room</b> on your phone or laptop. Send the join link to up to 24 people. Everyone follows the slides and votes from their phone. Teams form automatically. Tap the room code to share it again.</p>
 <p><b>One screen</b> works without phones. Count hands for the two finish predictions. For team rounds, captains write their choices, show them together, then you enter the moves.</p>
-<p><b>Clips</b> open at the right race moment. Close each player to return. If a video won’t load, use the story in the player. Load the show in advance for the offline version. Video always needs internet.</p>
+<p><b>Clips</b> play on the host device. Guests get the race story in words and pictures. Close each player to return. If a video won’t load, use the story in the player. Load the show in advance for the offline version. Video always needs internet.</p>
 <p><b>Shortcuts</b> &nbsp; Space or Right for next, Left for back, N for notes, M for stages, F for fullscreen. Esc closes a panel. Your notes appear on this screen.</p>
 <p class="hint">${offlineReady?'The slides and local game are saved on this device.':'Keep this tab open for one-screen play.'}</p>
 <details><summary>Race footage and sources</summary>${sources.map(([l,u])=>`<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}<p>Illustrations are stylized. Footage plays through the official YouTube players.</p></details>`);
 const tabPref=()=>{try{return localStorage.getItem('chase.video')==='tabs'}catch{return false}};
 const videoCheck=()=>overlay(`<span class="eyebrow">Before you start</span><h2>Video check</h2>
-<p>On the presenting laptop, <a class="ytlogin" href="https://www.youtube.com/" target="_blank" rel="noopener">open YouTube</a> and check that your Premium account is signed in. Use that same browser for Bidroom.</p>
+<p>On the host device, <a class="ytlogin" href="https://www.youtube.com/" target="_blank" rel="noopener">open YouTube</a> and check that your Premium account is signed in. Use that same browser for Bidroom.</p>
 <p>Test both race players below. These short previews won’t give away the winners.</p>
 <div class="actions">${btn(icon('play')+' Zürich','previewCH','black')}${btn(icon('play')+' San Remo','previewIT','black')}</div>
 <label class="tabchoice"><input type="checkbox" id="tabs" ${tabPref()?'checked':''}>Open show clips on YouTube instead</label>
@@ -52,7 +50,6 @@ function home(){
  <p>A cycling game about trust, betrayal<br class="wide"> and one very fast Slovenian.</p>
  <div class="launch">${resume?btn('Resume '+(old.live?'room '+old.state.code:'show'),'resume','black'):btn(icon('group')+' Host a room','host','black')}${resume?btn('Start fresh','fresh','line'):btn(icon('tv')+' One screen','local','line')}</div>
  <div class="meta"><span>${icon('clock')} 10–12 min</span><span>${icon('group')} 2 teams</span>${btn('How to play','help','guide')}${btn('Video check','test','guide')}</div>
- <div>${btn('<kbd aria-hidden="true">D</kbd><em>Side quest</em> The Donner Party <small>4 min</small>','donner','dq-launch','Side quest, The Donner Party (D)')}</div>
  </section><div class="stamp">MILANO <i></i> SANREMO</div></div><div role="status" id="toast"></div>`;
 }
 function showQR(){
@@ -64,7 +61,6 @@ function runningFooter(){
  ${svgbtn('home','home','Return to start')}${svgbtn('list','menu','All stages (M)')}
  ${btn(icon('notes')+'<span>Notes</span>','notes','tool notetool','Speaker notes (N)')}
  <div class="track" aria-hidden="true"><i style="width:${100*(i+1)/15}%"></i></div><b class="counter">${String(i+1).padStart(2,'0')} / 15</b>
- ${btn('<kbd aria-hidden="true">D</kbd>Side quest','donner','dq-final','The Donner Party (D)')}
  ${svgbtn('full','fullscreen','Fullscreen (F)')}${i>0?btn('Back','prev','back'):''}
  ${btn(i===14?'Finish show':needResult()?'Reveal moves':i===12?'Lock votes':i===0?'Lock picks':'Next','next','gold go')}</footer>`;
 }
@@ -121,7 +117,7 @@ const rules=`<div class="rules"><div><b>Both chase</b><span>Coin flip. Winner ge
 function body(i){
  switch(i){
  case 0:case 12:return poll(i);
- case 1:return split('THE CHASE  /  NEW YEAR’S EVE','Why give a shit<br>about cycling?',`<p>Give me ten minutes. You’ll be yelling at a Slovenian man on TV.</p>`,'alps','intro');
+ case 1:return split('THE CHASE  /  NEW YEAR’S EVE','Why give a shit<br>about cycling?',`<p>Give me ten minutes. You’ll be yelling at a Slovenian man on a bike.</p>`,'alps','intro');
  case 2:return `<div class="lesson"><div class="flag">DRAFTING</div><h1>Who’s doing the work?</h1><div class="wind">
  <div class="cutAir"><strong>Front rider</strong>${bike}<b>Takes the wind</b></div><div class="shelter"><strong>Second rider</strong>${bike}<b>Saves energy</b></div></div><p>Take turns at the front and you both get a break. But only one of you can win.</p></div>`;
  case 3:return `<div class="roles"><div class="flag">CAST YOUR FRIENDS</div><h1>The group project</h1><div class="cast">${[['Leader','Gets the glory.'],['Domestique','Brings the bottles. Takes the wind.'],['Sprinter','Shows up for the last 15 seconds.'],['Team director','Yells advice from a car.']].map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('')}</div><p>Who in this room gets each job?</p></div>`;
@@ -137,7 +133,7 @@ function body(i){
 }
 function render(){
  const i=state.step;
- app.innerHTML=`<div class="screen"><div id="outage" ${down?'':'hidden'}>Reconnecting to phones… ${btn('Continue on TV','switch')}</div>${header()}<section class="stage stage${i}">${body(i)}</section>${runningFooter()}</div><div id="toast" role="status"></div>`;
+ app.innerHTML=`<div class="screen"><div id="outage" ${down?'':'hidden'}>Reconnecting to phones… ${btn('Use one screen','switch')}</div>${header()}<section class="stage stage${i}">${body(i)}</section>${runningFooter()}</div><div id="toast" role="status"></div>`;
 }
 function patch(){
  if(atHome)return;
@@ -156,23 +152,30 @@ async function request(action,args={},ms=9500){
 }
 async function sync(){
  if(!live||atHome||busy||syncing||document.hidden)return;
+ if(pendingPage)return sendPages();
  syncing=true;
  try{const data=await request('sync',{},8000);
- if(live&&!atHome&&state.code===data.code&&!busy&&data.revision>=state.revision){
+ if(live&&!atHome&&state.code===data.code&&!busy&&!pendingPage&&data.revision>=state.revision){
   const redraw=state.step!==data.step||!!state.results[data.step]!==!!data.results[data.step];
-  down=false;state=data;save();if(redraw){manual={};stopClock();render()}else patch()
- }}catch{if(live&&!atHome){down=true;patch()}}finally{syncing=false}
+  down=false;state=data;save();pageStatus();if(redraw){manual={};stopClock();render()}else patch()
+ }}catch{if(live&&!atHome){down=true;patch();pageStatus()}}finally{syncing=false}
 }
 async function start(mode){
  let old=storage();
- if(mode==='resume'&&old){({state,token,live}=old)}
+ if(mode==='resume'&&old){
+  ({state,token,live}=old);
+  if(live){
+   try{state=await request('sync')}
+   catch(err){if(err.status)throw err} // Keep the saved view available offline.
+  }
+ }
  else { state=zero();token='';live=mode==='host';
  if(live){const d=await request('create');token=d.host;delete d.host;state=d}
  }
- manual={};atHome=false;down=false;save();render();if(mode==='host')showQR();if(mode==='resume')setTimeout(sync,100);
+ manual={};atHome=false;down=false;save();render();if(mode==='host')showQR();if(mode==='resume'&&live&&state.story)await donnerQuest(false,state.story);
 }
 function menu(){
- overlay(`<span class="eyebrow">The Chase</span><h2>Stages</h2>${btn('<b>Side quest</b> The Donner Party','donner','dq-menu')}<div class="index">${titles.map((s,i)=>btn(`<em>${i+1}</em> ${s}`,'go'+i,state.step===i?'here':'')).join('')}</div><div class="actions">${btn('Host guide','help','line')}${btn('Video check','test','line')}${live?btn('Use TV only','switch','line'):''}${btn('End show','end','black')}</div>`);
+ overlay(`<span class="eyebrow">The Chase</span><h2>Stages</h2><div class="index">${titles.map((s,i)=>btn(`<em>${i+1}</em> ${s}`,'go'+i,state.step===i?'here':'')).join('')}</div><div class="actions">${btn('Host guide','help','line')}${btn('Video check','test','line')}${live?btn('Use one screen','switch','line'):''}${btn('End show','end','black')}</div>`);
 }
 function nextStep(){
  if(needResult())return reveal();
@@ -202,6 +205,7 @@ async function reveal(){
 }
 function endPrompt(){overlay(`<h2>End this show?</h2><p>This clears the scoreboard${live?' and closes voting for everyone':''}.</p><div class="actions">${btn('Keep playing','close','line')}${btn('End show','clear','black')}</div>`)}
 function restoreTV(){
+ pendingPage=null;
  const last=state.step;
  if(live)request('end',{},3500).catch(()=>{});
  token='';live=false;down=false;manual={};state.code='';state.n=0;state.counts={A:0,B:0};state.step=last;state.paired=state.switched=0;
@@ -216,7 +220,7 @@ async function handle(a){
  if(a==='clear'){
  const old=storage();if(atHome&&old)({state,token,live}=old);
  if(live)await request('end',{},5500).catch(()=>{});
- token='';state=zero();live=false;storage(null);home();return;
+ pendingPage=null;token='';state=zero();live=false;storage(null);home();return;
  }
  if(a==='home'){save();home();return}
  if(a==='help')return help();
@@ -252,25 +256,65 @@ async function handle(a){
  }
 }
 async function run(a){
- if(a==='donner')return donnerQuest();
  if(questActive)return;
  if(busy)return;busy=true;
  const startBtn=act(a);
  if(a==='host'&&startBtn){startBtn.disabled=true;startBtn.textContent='Opening room…'}
- try{await handle(a)}catch(err){
+ try{
+  // A fast Next or Reveal immediately after closing must follow the room reset.
+  if(pendingPage&&(['prev','next','home','clear'].includes(a)||a.startsWith('go'))){
+   await sendPages();
+   if(pendingPage&&a!=='clear')return message('Reconnecting to phones. Try again in a moment.');
+  }
+  await handle(a)
+ }catch(err){
  console.warn('Show action failed',err.message);
  if(atHome){home();message('Live room unavailable. Try again or use One screen.')}
  else {if(live&&!err.status){down=true;patch()}message(err.status?err.message:'Couldn’t complete that action. Try again or use one screen.')}
  }finally{busy=false}
 }
-// Use the same path for the D key, buttons and direct links.
-let questActive=false;
-async function donnerQuest(readAll=false){
+// Keep this host shortcut out of the visible presentation and menus.
+let questActive=false, pendingPage=null, posting=null;
+function pageStatus(){
+ const label=$('dq-live');
+ if(label)label.textContent=down?'Reconnecting to phones…':pendingPage?'Updating phones…':state.n+' joined';
+}
+// Keep only the most recent frame while a request is in flight. This also
+// orders a quick exit after an advance on slower connections.
+function sendPages(){
+ if(posting)return posting;
+ posting=(async()=>{
+  while(pendingPage&&live&&!atHome){
+   const page=pendingPage;
+   if(page.code!==state.code){pendingPage=null;return}
+   try{
+    const data=await request('story',page,5500);
+    if(!live||atHome||state.code!==data.code)return;
+    if(data.revision>=state.revision){state=data;save()}
+    if(page===pendingPage)pendingPage=null;
+    down=false;patch();pageStatus();
+   }catch{
+    if(live&&!atHome&&state.code===page.code){down=true;patch();pageStatus()}
+    return; // The regular sync loop retries the newest frame.
+   }
+  }
+ })().finally(()=>{posting=null});
+ return posting;
+}
+function sharePage(slide,route=null){
+ if(!live||atHome)return;
+ if(!pendingPage && (state.story?.slide??null)===slide && (state.story?.route??null)===route)return;
+ pendingPage={code:state.code,slide,route};
+ pageStatus();
+ sendPages();
+}
+async function donnerQuest(readAll=false,initial=null){
  if(questActive)return;
  const media=document.querySelector('dialog.film[open]');
  const sheet=document.querySelector('dialog.sheet[open]');
  if(sheet)sheet.close();
  questActive=true;
+ const sharing=live&&!atHome;
  const left=Math.max(0,lastT-Date.now());
  const roundStep=state.step;
  if(left)stopClock();
@@ -278,6 +322,7 @@ async function donnerQuest(readAll=false){
  const onExit=()=>{
   if(!questActive)return;
   questActive=false;
+  if(sharing)sharePage(null);
   if(left&&state.step===roundStep&&needResult()&&$('secs')){
    startClock(left);
   }
@@ -289,24 +334,44 @@ async function donnerQuest(readAll=false){
  try{
   restoreMedia=media?.pauseForQuest?.();
   const {openDonner}=await import('./donner.js');
-  openDonner({icon,onExit,readAll});
-  if(!location.hash){
+  openDonner({icon,onExit,readAll,initial,onSlide:sharing?sharePage:null});
+  if(sharing)pageStatus();
+  if(!sharing&&!location.hash){
    try{history.replaceState(null,'',location.pathname+location.search+(readAll?'#donner-notes':'#donner'))}catch{}
   }
  }catch(e){
   document.querySelector('dialog.donner')?.remove();
   onExit();console.warn('Side quest unavailable',e.message);
-  message('Couldn’t open The Donner Party. Check your connection and reload The Chase.');
+  message('Couldn’t open that view. Check your connection and reload The Chase.');
  }
 }
 function listenForDonner(){
+ // A deliberate hold on the host wordmark works without a keyboard.
+ const logo='.showhead .brand';
+ let hold;
+ const cancel=()=>{if(hold)clearTimeout(hold.timer);hold=null};
+ document.addEventListener('pointerdown',e=>{
+  cancel();
+  if(e.button!==0||e.isPrimary===false||atHome||questActive||!e.target.closest(logo))return;
+  const {clientX:x,clientY:y,pointerId:id}=e;
+  hold={x,y,id,timer:setTimeout(()=>{
+   cancel();
+   if(!document.hidden&&!atHome&&!busy&&!questActive)donnerQuest();
+  },900)};
+ });
+ document.addEventListener('pointermove',e=>{
+  if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12)cancel();
+ });
+ for(const event of ['pointerup','pointercancel','visibilitychange'])document.addEventListener(event,cancel);
+ window.addEventListener('blur',cancel);
+ document.addEventListener('contextmenu',e=>{if(e.target.closest(logo))e.preventDefault()});
  const visit=()=>{if(/^#donner(-notes)?$/.test(location.hash))donnerQuest(location.hash==='#donner-notes')};
  window.addEventListener('hashchange',visit);
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.repeat||questActive)return;
   if(e.key!=='d'&&e.key!=='D'&&e.code!=='KeyD')return;
   if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[role="textbox"]'))return;
-  e.preventDefault();e.stopPropagation();run('donner');
+  e.preventDefault();e.stopPropagation();cancel();donnerQuest();
  },true);
  visit();
 }
